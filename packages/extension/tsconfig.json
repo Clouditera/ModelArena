@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "paths": {
+      "@model-arena/core": ["../core/src/index.ts"],
+      "@model-arena/core/*": ["../core/src/*.ts"]
+    }
+  },
+  "include": ["src", ".wxt/wxt.d.ts"],
+  "exclude": ["node_modules"]
+}

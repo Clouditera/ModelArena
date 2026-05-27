@@ -1,0 +1,23 @@
+{
+  "name": "model-arena",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=packages/web",
+    "dev:ext": "npm run dev --workspace=packages/extension",
+    "build:web": "npm run build --workspace=packages/web",
+    "build:ext": "npm run build --workspace=packages/extension",
+    "build": "npm run build --workspaces",
+    "type-check": "npm run type-check --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

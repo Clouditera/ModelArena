@@ -1,0 +1,472 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import type { AppSettings, Conversation, Message, ModelInfo, ModelSession } from '../types/index'
+import { buildRegistry, listAvailableModels, listAvailableModelsAsync, resolveProvider, isCrModelsCached } from '../providers/index'
+import { WEB_MODELS } from '../providers/web/models'
+
+function friendlyError(errStr: string, modelId?: string): string {
+  if (errStr.includes('not supported in this group'))
+    return `模型 ${modelId ?? ''} 不在您的 CloudRouter 分组中，请在设置中配置对应厂商的 Key`
+  if (errStr.includes('No available account'))
+    return `CloudRouter 暂时没有可用的 ${modelId ?? '该模型'} 账号，请稍后重试或换用其他模型`
+  if (errStr.includes('InvalidSubscription') || errStr.includes('CodingPlan') || errStr.includes('subscription'))
+    return `CloudRouter 的 ${modelId ?? '该模型'} 服务账号订阅已过期，暂时不可用，请联系 CloudRouter 或换用其他模型`
+  if (errStr.includes('503'))
+    return `CloudRouter 服务暂时不可用（503），请稍后重试`
+  if (errStr.includes('401') || errStr.includes('Unauthorized'))
+    return `API Key 无效或已过期，请在设置中重新配置`
+  if (errStr.includes('429') || errStr.includes('rate limit') || errStr.includes('Rate limit'))
+    return `请求频率过高，请稍后重试`
+  if (errStr.includes('insufficient_quota') || errStr.includes('balance'))
+    return `账号余额不足，请充值后重试`
+  return errStr
+}
+
+interface Pane {
+  id: string
+  modelId: string
+  messages: Message[]
+  streamingText: string | undefined
+  status: 'idle' | 'streaming' | 'error'
+  lastUser: string | null
+  error?: string
+}
+
+interface ArenaState {
+  settings: AppSettings
+  updateSettings: (patch: Partial<AppSettings>) => void
+
+  availableModels: ModelInfo[]
+  refreshModels: () => void
+
+  layout: 1 | 2 | 4 | 6
+  setLayout: (n: 1 | 2 | 4 | 6) => void
+
+  panes: Pane[]
+  setPaneModel: (paneId: string, modelId: string) => void
+
+  conversations: Conversation[]
+  activeConversationId: string | null
+  newConversation: () => void
+  loadConversation: (id: string) => void
+  deleteConversation: (id: string) => void
+
+  broadcast: (text: string) => Promise<void>
+  stopAll: () => void
+  stopPane: (paneId: string) => void
+  retryPane: (paneId: string) => void
+
+  abortControllers: Map<string, AbortController>
+}
+
+const DEFAULT_SETTINGS: AppSettings = {
+  apiKeys: {},
+  cloudRouterKeys: {},
+  defaultModels: [],
+}
+
+const LAYOUT_COUNTS = { 1: 1, 2: 2, 4: 4, 6: 6 } as const
+
+const DEFAULT_MODEL_IDS = [
+  'gpt-5.5',
+  'claude-sonnet-4-6',
+  'deepseek-v4-pro',
+  'gemini-3.1-pro-preview',
+  'kimi-k2.6',
+  'glm-5.1',
+]
+
+function makePanes(modelIds: string[], count: number): Pane[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: 'p_' + Math.random().toString(36).slice(2, 8),
+    modelId: modelIds[i] ?? modelIds[i % modelIds.length] ?? 'gpt-4o',
+    messages: [],
+    streamingText: undefined,
+    status: 'idle' as const,
+    lastUser: null,
+  }))
+}
+
+export const useArenaStore = create<ArenaState>()(
+  persist(
+    (set, get) => ({
+      settings: DEFAULT_SETTINGS,
+      updateSettings: (patch) => {
+        const newSettings = { ...get().settings, ...patch }
+        set(s => ({ settings: newSettings, availableModels: listAvailableModels(newSettings, true) }))
+        // 异步拉取 CR 动态模型并更新，同时修正 pane 模型
+        listAvailableModelsAsync(newSettings, true).then(models => {
+          set({ availableModels: models })
+          const availableIds = new Set(models.filter(m => m.available !== false).map(m => m.id))
+          if (availableIds.size > 0) {
+            const firstId = models.find(m => m.available !== false)!.id
+            set(s => ({
+              panes: s.panes.map(p =>
+                availableIds.has(p.modelId) ? p : { ...p, modelId: firstId }
+              )
+            }))
+          }
+        }).catch(() => {})
+
+        // 如果保存了 webCookies，把无法解析的面板自动切换到对应 Web 模型
+        if (patch.webCookies) {
+          const registry = buildRegistry(newSettings)
+          const webCookieKeys = Object.keys(patch.webCookies).filter(k => patch.webCookies![k])
+          // 构造 cookieKey -> modelId 映射，例如 chatgpt -> web:chatgpt
+          const cookieToWebModel: Record<string, string> = {}
+          for (const m of WEB_MODELS) {
+            const key = m.id.replace('web:', '')
+            if (webCookieKeys.includes(key)) cookieToWebModel[key] = m.id
+          }
+          const webModelIds = Object.values(cookieToWebModel)
+          if (webModelIds.length === 0) return
+
+          set(s => ({
+            panes: s.panes.map((pane, idx) => {
+              // 面板当前模型已可解析，不动
+              if (resolveProvider(pane.modelId, registry, newSettings)) return pane
+              // 切换到第 idx 个 web 模型（轮转），保持对话内容
+              const targetModelId = webModelIds[idx % webModelIds.length]
+              return { ...pane, modelId: targetModelId }
+            }),
+          }))
+        }
+      },
+
+      availableModels: listAvailableModels(DEFAULT_SETTINGS, true),
+      refreshModels: () => {
+        set({ availableModels: listAvailableModels(get().settings, true) })
+        listAvailableModelsAsync(get().settings, true).then(models => {
+          set({ availableModels: models })
+          // 把 pane 里不可用的 model 自动切换到第一个可用的
+          const availableIds = new Set(models.filter(m => m.available !== false).map(m => m.id))
+          if (availableIds.size > 0) {
+            const firstId = models.find(m => m.available !== false)!.id
+            set(s => ({
+              panes: s.panes.map(p =>
+                availableIds.has(p.modelId) ? p : { ...p, modelId: firstId }
+              )
+            }))
+          }
+        }).catch(() => {})
+      },
+
+      layout: 2,
+      setLayout: (n) => {
+        set(s => {
+          const count = LAYOUT_COUNTS[n]
+          let panes = [...s.panes]
+          if (panes.length > count) {
+            panes = panes.slice(0, count)
+          } else {
+            const isWebMode = panes.length > 0 && panes.every(p => p.modelId.startsWith('web:'))
+            const modelPool = isWebMode ? WEB_MODELS.map(m => m.id) : DEFAULT_MODEL_IDS
+            while (panes.length < count) {
+              const idx = panes.length
+              panes.push({
+                id: 'p_' + Math.random().toString(36).slice(2, 8),
+                modelId: modelPool[idx % modelPool.length],
+                messages: [],
+                streamingText: undefined,
+                status: 'idle',
+                lastUser: null,
+              })
+            }
+          }
+          return { layout: n, panes }
+        })
+      },
+
+      panes: makePanes(DEFAULT_MODEL_IDS, 2),
+      setPaneModel: (paneId, modelId) => {
+        set(s => ({ panes: s.panes.map(p => p.id === paneId ? { ...p, modelId } : p) }))
+      },
+
+      conversations: [],
+      activeConversationId: null,
+      newConversation: () => {
+        const { panes, layout, activeConversationId } = get()
+        const hasContent = panes.some(p => p.messages.length > 0)
+
+        // 有内容且尚未保存时，先自动存档
+        if (hasContent && !activeConversationId) {
+          const sessions: ModelSession[] = panes.map(p => ({ modelId: p.modelId, messages: p.messages, isStreaming: false }))
+          const title = panes.find(p => p.messages.length > 0)?.messages[0]?.content ?? '新对话'
+          const conv: Conversation = {
+            id: crypto.randomUUID(), title,
+            models: panes.map(p => p.modelId), sessions, layout,
+            createdAt: Date.now(), updatedAt: Date.now(),
+          }
+          set(s => ({ conversations: [conv, ...s.conversations].slice(0, 10) }))
+        }
+
+        set(s => ({
+          activeConversationId: null,
+          panes: s.panes.map(p => ({
+            ...p, messages: [], streamingText: undefined,
+            status: 'idle' as const, lastUser: null, error: undefined,
+          })),
+        }))
+      },
+      loadConversation: (id) => {
+        const conv = get().conversations.find(c => c.id === id)
+        if (!conv) return
+
+        const newPanes: Pane[] = conv.sessions.map(s => ({
+          id: 'p_' + Math.random().toString(36).slice(2, 8),
+          modelId: s.modelId,
+          messages: s.messages,
+          streamingText: undefined,
+          status: 'idle' as const,
+          lastUser: [...s.messages].reverse().find(m => m.role === 'user')?.content ?? null,
+          error: undefined,
+        }))
+
+        set({ activeConversationId: id, panes: newPanes, layout: conv.layout })
+      },
+      deleteConversation: (id) => {
+        set(s => ({
+          conversations: s.conversations.filter(c => c.id !== id),
+          activeConversationId: s.activeConversationId === id ? null : s.activeConversationId,
+        }))
+      },
+
+      abortControllers: new Map(),
+
+      broadcast: async (text) => {
+        const { panes, settings } = get()
+
+        // 如果配置了 CR key 但模型列表还没加载，先等一次加载，加载完后自动切换 pane
+        const hasCrKeys = Object.values(settings.cloudRouterKeys ?? {}).some(k => !!k)
+        if (hasCrKeys && !isCrModelsCached()) {
+          try {
+            const models = await listAvailableModelsAsync(settings, true)
+            set({ availableModels: models })
+            const availableIds = new Set(models.filter(m => m.available !== false).map(m => m.id))
+            if (availableIds.size > 0) {
+              const firstId = models.find(m => m.available !== false)!.id
+              set(s => ({
+                panes: s.panes.map(p =>
+                  availableIds.has(p.modelId) ? p : { ...p, modelId: firstId }
+                )
+              }))
+            }
+          } catch { /* 加载失败不阻塞发送 */ }
+        }
+
+        const { panes: currentPanes } = get()
+        const registry = buildRegistry(settings)
+        const userMsg: Message = { role: 'user', content: text }
+
+        // 追加用户消息，开始 streaming
+        set(s => ({
+          panes: s.panes.map(p => ({
+            ...p,
+            messages: [...p.messages, userMsg],
+            streamingText: '',
+            status: 'streaming' as const,
+            lastUser: text,
+            error: undefined,
+          }))
+        }))
+
+        const controllers = new Map<string, AbortController>()
+        set({ abortControllers: controllers })
+
+        await Promise.allSettled(currentPanes.map(async (pane) => {
+          // 不可用模型（如 web:glm 待实现）直接设错误态，不发起请求
+          const modelInfo = get().availableModels.find(m => m.id === pane.modelId)
+          if (modelInfo?.available === false) {
+            set(s => ({ panes: s.panes.map(p => p.id === pane.id ? { ...p, status: 'error' as const, streamingText: undefined, error: modelInfo.tag || '待实现' } : p) }))
+            return
+          }
+
+          const resolved = resolveProvider(pane.modelId, registry, settings)
+          if (!resolved) {
+            const hasAnyKey = registry.size > (registry.has('web') ? 1 : 0)
+            const errMsg = hasAnyKey
+              ? `模型 ${pane.modelId} 无可用 Provider，请检查 Key 是否匹配该模型`
+              : '未配置此模型的 API Key，请在设置页添加'
+            set(s => ({ panes: s.panes.map(p => p.id === pane.id ? { ...p, status: 'error' as const, streamingText: undefined, error: errMsg } : p) }))
+            return
+          }
+
+          const ac = new AbortController()
+          controllers.set(pane.id, ac)
+
+          const messages = [...pane.messages, userMsg]
+          let accumulated = ''  // 用局部变量追踪内容，避免依赖 store state 时序
+
+          try {
+            await resolved.provider.chatStream(
+              resolved.resolvedModelId,
+              messages,
+              (chunk) => {
+                if (chunk.done) {
+                  if (chunk.error) {
+                    set(s => ({ panes: s.panes.map(p => p.id === pane.id ? { ...p, status: 'error' as const, streamingText: undefined, error: chunk.error } : p) }))
+                    return
+                  }
+                  if (!accumulated) {
+                    set(s => ({ panes: s.panes.map(p => p.id === pane.id ? { ...p, status: 'error' as const, streamingText: undefined, error: `模型 ${pane.modelId} 未返回任何内容，CloudRouter 当前分组可能不支持该模型，请尝试换用其他模型` } : p) }))
+                    return
+                  }
+                  set(s => ({
+                    panes: s.panes.map(p => {
+                      if (p.id !== pane.id) return p
+                      return { ...p, messages: [...p.messages, { role: 'assistant' as const, content: accumulated }], streamingText: undefined, status: 'idle' as const }
+                    })
+                  }))
+                } else {
+                  accumulated += chunk.delta
+                  set(s => ({
+                    panes: s.panes.map(p =>
+                      p.id === pane.id ? { ...p, streamingText: accumulated } : p
+                    )
+                  }))
+                }
+              },
+              ac.signal
+            )
+          } catch (err) {
+            const isUserAbort = (err as Error).name === 'AbortError' && ac.signal.aborted
+            if (!isUserAbort) {
+              set(s => ({
+                panes: s.panes.map(p =>
+                  p.id === pane.id ? { ...p, status: 'error' as const, streamingText: undefined, error: friendlyError(String(err), pane.modelId) } : p
+                )
+              }))
+            }
+          }
+        }))
+
+        // 所有面板响应完成后，自动保存/更新当前对话
+        const finalState = get()
+        const finalPanes = finalState.panes
+        const hasContent = finalPanes.some(p => p.messages.length > 0)
+        if (hasContent) {
+          const sessions: ModelSession[] = finalPanes.map(p => ({ modelId: p.modelId, messages: p.messages, isStreaming: false }))
+          const title = finalPanes.find(p => p.messages.length > 0)?.messages[0]?.content ?? '新对话'
+          const existingId = finalState.activeConversationId
+
+          if (existingId && finalState.conversations.find(c => c.id === existingId)) {
+            // 更新已有对话
+            set(s => ({
+              conversations: s.conversations.map(c =>
+                c.id === existingId ? { ...c, sessions, updatedAt: Date.now() } : c
+              ),
+            }))
+          } else {
+            // 新建对话记录
+            const conv: Conversation = {
+              id: crypto.randomUUID(), title,
+              models: finalPanes.map(p => p.modelId), sessions,
+              layout: finalState.layout,
+              createdAt: Date.now(), updatedAt: Date.now(),
+            }
+            set(s => ({
+              activeConversationId: conv.id,
+              conversations: [conv, ...s.conversations].slice(0, 10),
+            }))
+          }
+        }
+      },
+
+      stopAll: () => {
+        const { abortControllers } = get()
+        abortControllers.forEach(ac => ac.abort())
+        set(s => ({
+          panes: s.panes.map(p =>
+            p.status === 'streaming'
+              ? { ...p, status: 'idle' as const, messages: p.streamingText ? [...p.messages, { role: 'assistant' as const, content: p.streamingText + ' …(已停止)' }] : p.messages, streamingText: undefined }
+              : p
+          )
+        }))
+      },
+
+      stopPane: (paneId) => {
+        const { abortControllers } = get()
+        abortControllers.get(paneId)?.abort()
+        set(s => ({
+          panes: s.panes.map(p =>
+            p.id === paneId && p.status === 'streaming'
+              ? { ...p, status: 'idle' as const, messages: p.streamingText ? [...p.messages, { role: 'assistant' as const, content: p.streamingText + ' …(已停止)' }] : p.messages, streamingText: undefined }
+              : p
+          )
+        }))
+      },
+
+      retryPane: (paneId) => {
+        const { panes, settings } = get()
+        const pane = panes.find(p => p.id === paneId)
+        if (!pane?.lastUser) return
+        const registry = buildRegistry(settings)
+        const resolved = resolveProvider(pane.modelId, registry, settings)
+        if (!resolved) return
+
+        // 移除最后一条 assistant 消息
+        const msgs = [...pane.messages]
+        if (msgs.length && msgs[msgs.length - 1].role === 'assistant') msgs.pop()
+
+        set(s => ({
+          panes: s.panes.map(p =>
+            p.id === paneId ? { ...p, messages: msgs, streamingText: '', status: 'streaming' as const, error: undefined } : p
+          )
+        }))
+
+        const ac = new AbortController()
+        const controllers = new Map(get().abortControllers)
+        controllers.set(paneId, ac)
+        set({ abortControllers: controllers })
+
+        resolved.provider.chatStream(
+          resolved.resolvedModelId,
+          msgs,
+          (chunk) => {
+            if (chunk.done) {
+              set(s => ({
+                panes: s.panes.map(p => {
+                  if (p.id !== paneId) return p
+                  return { ...p, messages: [...p.messages, { role: 'assistant' as const, content: p.streamingText ?? '' }], streamingText: undefined, status: 'idle' as const }
+                })
+              }))
+            } else {
+              set(s => ({
+                panes: s.panes.map(p => p.id === paneId ? { ...p, streamingText: (p.streamingText ?? '') + chunk.delta } : p)
+              }))
+            }
+          },
+          ac.signal
+        ).catch(err => {
+          const isUserAbort = (err as Error).name === 'AbortError' && ac.signal.aborted
+          if (!isUserAbort) {
+            set(s => ({ panes: s.panes.map(p => p.id === paneId ? { ...p, status: 'error' as const, streamingText: undefined, error: friendlyError(String(err), pane.modelId) } : p) }))
+          }
+        })
+      },
+    }),
+    {
+      name: 'model-arena',
+      partialize: (s) => ({
+        settings: s.settings,
+        layout: s.layout,
+        conversations: s.conversations,
+        panes: s.panes.map(p => ({ ...p, streamingText: undefined, status: 'idle' })),
+      }),
+      onRehydrateStorage: () => (state) => {
+        if (!state) return
+        // 迁移旧格式 modelId（如 openai/gpt-4o → gpt-4o）
+        const migratedPanes = state.panes.map(p => ({
+          ...p,
+          modelId: p.modelId.includes('/') && !p.modelId.startsWith('web:')
+            ? p.modelId.split('/').slice(1).join('/')
+            : p.modelId,
+        }))
+        state.panes = migratedPanes
+        state.refreshModels()
+      },
+    }
+  )
+)
+
+export type { Pane }

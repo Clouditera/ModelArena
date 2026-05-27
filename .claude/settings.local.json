@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(npx wxt *)",
+      "Bash(awk 'NR<=384 || NR>=575' /Users/lijunchao/cortexdev-pro/ModelArena/packages/extension/src/entrypoints/background.ts)",
+      "Bash(mv /tmp/bg_fixed.ts /Users/lijunchao/cortexdev-pro/ModelArena/packages/extension/src/entrypoints/background.ts)",
+      "Bash(awk 'NR<=184' /Users/lijunchao/cortexdev-pro/ModelArena/packages/extension/src/entrypoints/content.ts)",
+      "Bash(mv /tmp/content_fixed.ts /Users/lijunchao/cortexdev-pro/ModelArena/packages/extension/src/entrypoints/content.ts)"
+    ]
+  }
+}
