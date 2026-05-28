@@ -68,10 +68,10 @@ const DEFAULT_SETTINGS: AppSettings = {
 const LAYOUT_COUNTS = { 1: 1, 2: 2, 4: 4, 6: 6 } as const
 
 const DEFAULT_MODEL_IDS = [
-  'gpt-5.5',
+  'gpt-5.4',
   'claude-sonnet-4-6',
   'deepseek-v4-pro',
-  'gemini-3.1-pro-preview',
+  'gemini-3.1-pro-high',
   'kimi-k2.6',
   'glm-5.1',
 ]
@@ -197,7 +197,7 @@ export const useArenaStore = create<ArenaState>()(
             models: panes.map(p => p.modelId), sessions, layout,
             createdAt: Date.now(), updatedAt: Date.now(),
           }
-          set(s => ({ conversations: [conv, ...s.conversations].slice(0, 10) }))
+          set(s => ({ conversations: [conv, ...s.conversations].slice(0, 13) }))
         }
 
         set(s => ({
@@ -247,7 +247,7 @@ export const useArenaStore = create<ArenaState>()(
               const firstId = models.find(m => m.available !== false)!.id
               set(s => ({
                 panes: s.panes.map(p =>
-                  availableIds.has(p.modelId) ? p : { ...p, modelId: firstId }
+                  p.modelId.startsWith('web:') || availableIds.has(p.modelId) ? p : { ...p, modelId: firstId }
                 )
               }))
             }
@@ -366,7 +366,7 @@ export const useArenaStore = create<ArenaState>()(
             }
             set(s => ({
               activeConversationId: conv.id,
-              conversations: [conv, ...s.conversations].slice(0, 10),
+              conversations: [conv, ...s.conversations].slice(0, 13),
             }))
           }
         }

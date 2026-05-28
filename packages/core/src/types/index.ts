@@ -24,6 +24,7 @@ export type ProviderName =
   | 'deepseek'
   | 'moonshot'
   | 'qwen'
+  | 'minimax'
   | 'cloudrouter'
   | 'web'
 
@@ -63,4 +64,13 @@ export interface AppSettings {
   systemPrompt?: string
   /** Web 直连 Cookie，key 为模型短名如 chatgpt / claude / deepseek / kimi / qwen */
   webCookies?: Partial<Record<string, string>>
+  /** 三方中转站配置，兼容 OpenAI Chat Completions 接口 */
+  relayBaseUrl?: string
+  relayApiKey?: string
+  /** 中转站 Key 模式：统一 Key 还是按厂商独立 Key */
+  relayKeyMode?: 'single' | 'per-vendor'
+  /** 按厂商独立 Key 时，各厂商对应的中转 Key */
+  relayVendorKeys?: Partial<Record<ProviderName, string>>
+  /** 生效模式：厂商直连 or 三方中转（二选一） */
+  keyMode?: 'direct' | 'relay'
 }

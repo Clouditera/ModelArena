@@ -3,6 +3,7 @@ import { useArenaStore, registerWebProvider } from '@model-arena/core'
 import type { ModelInfo } from '@model-arena/core'
 import { WebBridgeProvider } from '../../webbridge/WebBridgeProvider'
 import PaneChat from '../../components/PaneChat'
+import icon24 from '../../../public/icons/icon-24.svg'
 import MiniComposer from '../../components/MiniComposer'
 import { initChromeStorage } from '../../chromeStorage'
 
@@ -122,12 +123,5 @@ export default function SidePanelApp() {
 }
 
 function BrandDot() {
-  return (
-    <span style={{
-      width: 20, height: 20, borderRadius: 6,
-      background: 'linear-gradient(140deg,#2f5bff,#7a3dff)',
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-      color: '#fff', fontWeight: 800, fontSize: 11, flexShrink: 0,
-    }}>M</span>
-  )
+  return <img src={icon24} alt="ModelArena" style={{ width: 20, height: 20, flexShrink: 0 }} />
 }

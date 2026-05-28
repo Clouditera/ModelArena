@@ -32,16 +32,19 @@ export class CloudRouterProvider implements Provider {
       if (!res.ok) return []
       const data = await res.json()
       const ids: string[] = (data.data ?? []).map((m: { id: string }) => m.id)
-      this.cachedModels = ids.map(id => ({
-        id,
-        name: id,
-        provider: 'cloudrouter' as const,
-        vendor: 'CloudRouter',
-        tag: apiType(id) === 'responses' ? 'OpenAI' : apiType(id) === 'messages' ? 'Claude' : '国内模型',
-        ctx: '—',
-        color: '#6366f1',
-        glyph: 'CR',
-      }))
+      this.cachedModels = ids.map(id => {
+        const { vendor, color, glyph } = inferVendorMeta(id)
+        return {
+          id,
+          name: id,
+          provider: 'cloudrouter' as const,
+          vendor,
+          tag: apiType(id) === 'responses' ? 'OpenAI' : apiType(id) === 'messages' ? 'Claude' : '国内模型',
+          ctx: '—',
+          color,
+          glyph,
+        }
+      })
       return this.cachedModels
     } catch {
       return []
@@ -292,4 +295,27 @@ function messagesToInput(messages: Message[]): string | Array<{ role: string; co
   const filtered = messages.filter(m => m.role !== 'system')
   if (filtered.length === 1 && filtered[0].role === 'user') return filtered[0].content
   return filtered.map(m => ({ role: m.role, content: m.content }))
+}
+
+function inferVendorMeta(id: string): { vendor: string; color: string; glyph: string } {
+  const lower = id.toLowerCase()
+  if (lower.startsWith('gpt-') || lower.startsWith('o1') || lower.startsWith('o3') || lower.startsWith('o4'))
+    return { vendor: 'OpenAI',     color: '#0f1626', glyph: 'G'  }
+  if (lower.startsWith('claude-'))
+    return { vendor: 'Anthropic',  color: '#c85c1a', glyph: 'C'  }
+  if (lower.startsWith('gemini-'))
+    return { vendor: 'Google',     color: '#1a73e8', glyph: 'G'  }
+  if (lower.startsWith('deepseek-'))
+    return { vendor: 'DeepSeek',   color: '#2b5ce6', glyph: 'D'  }
+  if (lower.startsWith('kimi-') || lower.startsWith('moonshot-'))
+    return { vendor: 'Moonshot AI',color: '#7c3aed', glyph: 'K'  }
+  if (lower.startsWith('glm-') || lower.startsWith('gml-'))
+    return { vendor: '智谱 AI',    color: '#0062cc', glyph: 'Z'  }
+  if (lower.startsWith('qwen-'))
+    return { vendor: '阿里云',     color: '#ff6a00', glyph: 'Q'  }
+  if (lower.startsWith('minimax-') || lower.startsWith('abab'))
+    return { vendor: 'MiniMax',    color: '#e63946', glyph: 'M'  }
+  if (lower.startsWith('mimo-'))
+    return { vendor: 'MiMo',       color: '#2d6a4f', glyph: 'Mi' }
+  return { vendor: 'CloudRouter', color: '#6366f1', glyph: 'CR' }
 }

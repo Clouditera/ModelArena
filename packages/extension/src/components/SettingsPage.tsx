@@ -1,0 +1,450 @@
+import React, { useState, useEffect, useRef } from 'react'
+import { useArenaStore } from '@model-arena/core'
+import type { ProviderName, CloudRouterVendor } from '@model-arena/core'
+import { saveToChromeStorage } from '../chromeStorage'
+import { IconKey } from './Icons'
+
+const PROVIDERS: { key: ProviderName; label: string; placeholder: string; docsUrl: string }[] = [
+  { key: 'openai',    label: 'OpenAI (GPT)',     placeholder: 'sk-...',     docsUrl: 'https://platform.openai.com/api-keys' },
+  { key: 'anthropic', label: 'Anthropic Claude', placeholder: 'sk-ant-...', docsUrl: 'https://console.anthropic.com/settings/keys' },
+  { key: 'gemini',    label: 'Google Gemini',    placeholder: 'AIza...',    docsUrl: 'https://aistudio.google.com/app/apikey' },
+  { key: 'deepseek',  label: 'DeepSeek',         placeholder: 'sk-...',     docsUrl: 'https://platform.deepseek.com/api_keys' },
+  { key: 'moonshot',  label: 'Moonshot (Kimi)',  placeholder: 'sk-...',     docsUrl: 'https://platform.moonshot.cn/console/api-keys' },
+  { key: 'qwen',      label: '阿里千问 (Qwen)',   placeholder: 'sk-...',     docsUrl: 'https://bailian.console.aliyun.com/' },
+  { key: 'zhipu',     label: '智谱 GLM',          placeholder: '...',        docsUrl: 'https://open.bigmodel.cn/usercenter/apikeys' },
+  { key: 'minimax',   label: 'MiniMax',           placeholder: 'eyJ...',     docsUrl: 'https://platform.minimaxi.com/user-center/basic-information/interface-key' },
+]
+
+const CR_VENDORS: { key: CloudRouterVendor; label: string; placeholder: string; color: string }[] = [
+  { key: 'claude',   label: 'Claude (Anthropic)',  placeholder: 'cr-...',  color: '#c85c1a' },
+  { key: 'gpt',      label: 'GPT (OpenAI)',         placeholder: 'cr-...',  color: '#0f1626' },
+  { key: 'gemini',   label: 'Gemini (Google)',      placeholder: 'cr-...',  color: '#1a73e8' },
+  { key: 'deepseek', label: 'DeepSeek',             placeholder: 'cr-...',  color: '#2b5ce6' },
+  { key: 'kimi',     label: 'Kimi (Moonshot)',      placeholder: 'cr-...',  color: '#7c3aed' },
+  { key: 'glm',      label: 'GLM (智谱)',            placeholder: 'cr-...',  color: '#0062cc' },
+  { key: 'minimax',  label: 'MiniMax',              placeholder: 'cr-...',  color: '#059669' },
+]
+
+export default function SettingsPage({ onBack }: { onBack: () => void }) {
+  const { settings, updateSettings, refreshModels } = useArenaStore()
+
+  const [mode, setMode] = useState<'direct' | 'relay'>(settings.keyMode ?? 'direct')
+  const [keys, setKeys] = useState<Partial<Record<ProviderName, string>>>({})
+  const [crKeys, setCrKeys] = useState<Partial<Record<CloudRouterVendor, string>>>({})
+  const [relayBaseUrl, setRelayBaseUrl] = useState('')
+  const [relayApiKey, setRelayApiKey] = useState('')
+  const [relayKeyMode, setRelayKeyMode] = useState<'single' | 'per-vendor'>(settings.relayKeyMode ?? 'single')
+  const [relayVendorKeys, setRelayVendorKeys] = useState<Partial<Record<ProviderName, string>>>({})
+  const [saved, setSaved] = useState(false)
+  const initialized = useRef(false)
+
+  useEffect(() => {
+    const hasRealSettings = !!(
+      Object.keys(settings.apiKeys ?? {}).length ||
+      Object.values(settings.cloudRouterKeys ?? {}).some(k => !!k) ||
+      settings.relayBaseUrl ||
+      settings.relayApiKey ||
+      Object.values(settings.relayVendorKeys ?? {}).some(k => !!k)
+    )
+    if (initialized.current && !hasRealSettings) return
+    initialized.current = true
+
+    setMode(settings.keyMode ?? 'direct')
+    setRelayKeyMode(settings.relayKeyMode ?? 'single')
+
+    const masked: Partial<Record<ProviderName, string>> = {}
+    for (const [k, v] of Object.entries(settings.apiKeys ?? {})) {
+      masked[k as ProviderName] = v ? '••••••••' + v.slice(-4) : ''
+    }
+    setKeys(masked)
+
+    const maskedCr: Partial<Record<CloudRouterVendor, string>> = {}
+    for (const [k, v] of Object.entries(settings.cloudRouterKeys ?? {})) {
+      maskedCr[k as CloudRouterVendor] = v ? '••••••••' + v.slice(-4) : ''
+    }
+    setCrKeys(maskedCr)
+
+    setRelayBaseUrl(settings.relayBaseUrl ?? '')
+    setRelayApiKey(settings.relayApiKey ? '••••••••' + settings.relayApiKey.slice(-4) : '')
+
+    const maskedVendor: Partial<Record<ProviderName, string>> = {}
+    for (const [k, v] of Object.entries(settings.relayVendorKeys ?? {})) {
+      maskedVendor[k as ProviderName] = v ? '••••••••' + v.slice(-4) : ''
+    }
+    setRelayVendorKeys(maskedVendor)
+  }, [settings])
+
+  const handleSave = async () => {
+    const currentSettings = useArenaStore.getState().settings
+
+    const newApiKeys = { ...currentSettings.apiKeys }
+    for (const [k, v] of Object.entries(keys)) {
+      if (v && !v.startsWith('••••')) newApiKeys[k as ProviderName] = v.trim()
+      else if (!v) delete newApiKeys[k as ProviderName]
+    }
+
+    const newCrKeys: Partial<Record<CloudRouterVendor, string>> = { ...currentSettings.cloudRouterKeys }
+    for (const [k, v] of Object.entries(crKeys)) {
+      const vendor = k as CloudRouterVendor
+      if (v && !v.startsWith('••••')) newCrKeys[vendor] = v.trim()
+      else if (!v) delete newCrKeys[vendor]
+    }
+
+    const newRelayKey = relayApiKey && !relayApiKey.startsWith('••••')
+      ? relayApiKey.trim()
+      : (relayApiKey ? currentSettings.relayApiKey : undefined)
+
+    const newRelayVendorKeys: Partial<Record<ProviderName, string>> = { ...currentSettings.relayVendorKeys }
+    for (const [k, v] of Object.entries(relayVendorKeys)) {
+      const prov = k as ProviderName
+      if (v && !v.startsWith('••••')) newRelayVendorKeys[prov] = v.trim()
+      else if (!v) delete newRelayVendorKeys[prov]
+    }
+
+    const newSettings = {
+      ...currentSettings,
+      apiKeys: newApiKeys,
+      cloudRouterKeys: newCrKeys,
+      relayBaseUrl: relayBaseUrl.trim() || undefined,
+      relayApiKey: newRelayKey,
+      relayKeyMode: relayKeyMode,
+      relayVendorKeys: newRelayVendorKeys,
+      keyMode: mode,
+    }
+    updateSettings(newSettings)
+    await saveToChromeStorage(newSettings)
+    refreshModels()
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2000)
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--bg)', overflow: 'hidden' }}>
+
+      {/* 顶栏 */}
+      <header style={{
+        height: 52, flexShrink: 0,
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        padding: '0 24px',
+        background: 'rgba(255,255,255,.9)', backdropFilter: 'blur(8px)',
+        borderBottom: '1px solid var(--line)',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            onClick={onBack}
+            className="sidebar-btn"
+            style={{
+              display: 'flex', alignItems: 'center', gap: 5,
+              padding: '6px 12px', borderRadius: 8,
+              border: '1px solid var(--line-2)', background: '#fff',
+              color: 'var(--muted)', fontSize: 12.5, fontWeight: 500,
+              cursor: 'pointer', transition: 'all .15s',
+            }}
+          >
+            ← 返回
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <IconKey size={16} />
+            <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)' }}>配置 API Key</span>
+          </div>
+        </div>
+        <button
+          onClick={handleSave}
+          className="save-btn"
+          style={{
+            padding: '8px 20px', borderRadius: 9, border: 'none',
+            background: saved ? '#16a34a' : 'var(--accent)',
+            color: '#fff', fontSize: 13, fontWeight: 600,
+            cursor: 'pointer', transition: 'background .2s',
+          }}
+        >
+          {saved ? '已保存 ✓' : '保存配置'}
+        </button>
+      </header>
+
+      {/* 模式切换 */}
+      <div style={{ padding: '16px 24px 0', maxWidth: 900, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
+        <div style={{
+          display: 'inline-flex', gap: 5, padding: 4,
+          border: '1px solid var(--line-2)', borderRadius: 11,
+          background: '#f5f6fa',
+        }}>
+          <button
+            onClick={() => setMode('direct')}
+            data-active={mode === 'direct' ? 'true' : 'false'}
+            className="mode-btn"
+            style={{
+              padding: '7px 20px', borderRadius: 7, fontSize: 13, fontWeight: 600,
+              border: mode === 'direct' ? '1px solid #2f5bff' : '1px solid transparent',
+              background: mode === 'direct' ? 'rgba(47,91,255,.10)' : 'transparent',
+              color: mode === 'direct' ? '#2f5bff' : 'var(--muted)',
+              cursor: mode === 'direct' ? 'default' : 'pointer',
+              transition: 'all .15s',
+            }}
+          >
+            厂商直连
+          </button>
+          <button
+            onClick={() => setMode('relay')}
+            data-active={mode === 'relay' ? 'true' : 'false'}
+            className="mode-btn"
+            style={{
+              padding: '7px 20px', borderRadius: 7, fontSize: 13, fontWeight: 600,
+              border: mode === 'relay' ? '1px solid #2f5bff' : '1px solid transparent',
+              background: mode === 'relay' ? 'rgba(47,91,255,.10)' : 'transparent',
+              color: mode === 'relay' ? '#2f5bff' : 'var(--muted)',
+              cursor: mode === 'relay' ? 'default' : 'pointer',
+              transition: 'all .15s',
+            }}
+          >
+            三方中转
+          </button>
+        </div>
+      </div>
+
+      {/* 内容区 */}
+      <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px 48px' }}>
+        <div style={{ maxWidth: 900, margin: '0 auto' }}>
+          {mode === 'direct' ? (
+          <DirectPanel keys={keys} setKeys={setKeys} />
+          ) : (
+            <RelayPanel
+              relayBaseUrl={relayBaseUrl} setRelayBaseUrl={setRelayBaseUrl}
+              relayApiKey={relayApiKey} setRelayApiKey={setRelayApiKey}
+              relayKeyMode={relayKeyMode} setRelayKeyMode={setRelayKeyMode}
+              relayVendorKeys={relayVendorKeys} setRelayVendorKeys={setRelayVendorKeys}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ── 厂商直连面板 ──────────────────────────────────────────── */
+
+function DirectPanel({
+  keys, setKeys,
+}: {
+  keys: Partial<Record<ProviderName, string>>
+  setKeys: React.Dispatch<React.SetStateAction<Partial<Record<ProviderName, string>>>>
+}) {
+  return (
+    <Column
+      title="各厂商直连 API Key"
+      accent="#0f1626"
+      desc="直接调用各厂商 API，延迟最低。"
+    >
+      {PROVIDERS.map(p => (
+        <KeyInput
+          key={p.key}
+          label={p.label}
+          placeholder={p.placeholder}
+          value={keys[p.key] ?? ''}
+          onChange={v => setKeys(prev => ({ ...prev, [p.key]: v }))}
+          docsUrl={p.docsUrl}
+          docsLabel="获取 Key"
+        />
+      ))}
+    </Column>
+  )
+}
+
+/* ── 三方中转面板 ──────────────────────────────────────────── */
+
+function RelayPanel({
+  relayBaseUrl, setRelayBaseUrl,
+  relayApiKey, setRelayApiKey,
+  relayKeyMode, setRelayKeyMode,
+  relayVendorKeys, setRelayVendorKeys,
+}: {
+  relayBaseUrl: string
+  setRelayBaseUrl: (v: string) => void
+  relayApiKey: string
+  setRelayApiKey: (v: string) => void
+  relayKeyMode: 'single' | 'per-vendor'
+  setRelayKeyMode: (v: 'single' | 'per-vendor') => void
+  relayVendorKeys: Partial<Record<ProviderName, string>>
+  setRelayVendorKeys: React.Dispatch<React.SetStateAction<Partial<Record<ProviderName, string>>>>
+}) {
+  return (
+    <Column
+      title="三方中转站"
+      accent="#0891b2"
+      desc="配置兼容 OpenAI Chat Completions 接口的中转站，选择此模式后厂商直连配置不生效。"
+    >
+      {/* Base URL */}
+      <div>
+        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL</div>
+        <input
+          type="text"
+          value={relayBaseUrl}
+          onChange={e => setRelayBaseUrl(e.target.value)}
+          placeholder="https://api.apiyi.com/v1"
+          style={{
+            width: '100%', boxSizing: 'border-box',
+            padding: '9px 11px', borderRadius: 9,
+            border: '1px solid rgba(8,145,178,.35)',
+            background: 'rgba(236,254,255,.3)',
+            fontFamily: 'var(--font-mono)', fontSize: 12,
+            color: 'var(--ink)', outline: 'none',
+          }}
+        />
+      </div>
+
+      {/* Key 模式选择 */}
+      <div>
+        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 8 }}>Key 配置方式</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+          {([
+            { value: 'single',     label: '统一 Key',         desc: '一个 Key 路由所有模型' },
+            { value: 'per-vendor', label: '按厂商独立 Key',   desc: '每个厂商使用单独的 Key' },
+          ] as const).map(opt => (
+            <label
+              key={opt.value}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 10,
+                padding: '9px 12px', borderRadius: 9, cursor: 'pointer',
+                border: `1px solid ${relayKeyMode === opt.value ? 'rgba(8,145,178,.5)' : 'var(--line-2)'}`,
+                background: relayKeyMode === opt.value ? 'rgba(236,254,255,.6)' : '#fff',
+                transition: 'all .15s',
+              }}
+            >
+              <input
+                type="radio"
+                name="relayKeyMode"
+                value={opt.value}
+                checked={relayKeyMode === opt.value}
+                onChange={() => setRelayKeyMode(opt.value)}
+                style={{ accentColor: '#0891b2', width: 14, height: 14, flexShrink: 0 }}
+              />
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink)' }}>{opt.label}</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>{opt.desc}</div>
+              </div>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* 单 Key 输入 */}
+      {relayKeyMode === 'single' && (
+        <KeyInput
+          label="API Key"
+          placeholder="sk-..."
+          value={relayApiKey}
+          onChange={setRelayApiKey}
+          docsUrl="https://api.apiyi.com/"
+          docsLabel="获取"
+        />
+      )}
+
+      {/* 按厂商独立 Key 输入 */}
+      {relayKeyMode === 'per-vendor' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {PROVIDERS.map(p => (
+            <KeyInput
+              key={p.key}
+              label={p.label}
+              placeholder={p.placeholder}
+              value={relayVendorKeys[p.key] ?? ''}
+              onChange={v => setRelayVendorKeys(prev => ({ ...prev, [p.key]: v }))}
+              docsUrl={p.docsUrl}
+              docsLabel="获取 Key"
+            />
+          ))}
+        </div>
+      )}
+    </Column>
+  )
+}
+
+/* ── 公共组件 ─────────────────────────────────────────────── */
+
+function Column({ title, badge, accent = 'var(--ink)', desc, hint, children }: {
+  title: string; badge?: string; accent?: string; desc?: React.ReactNode; hint?: string; children: React.ReactNode
+}) {
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 5 }}>
+        <span style={{ width: 3, height: 16, borderRadius: 2, background: accent, flexShrink: 0 }} />
+        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>{title}</h2>
+        {badge && (
+          <span style={{
+            padding: '2px 7px', borderRadius: 999, fontSize: 10.5, fontWeight: 700,
+            background: '#ede9fe', color: '#5b21b6',
+          }}>{badge}</span>
+        )}
+      </div>
+      {desc && <p style={{ margin: '0 0 14px', fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>{desc}</p>}
+      <div style={{
+        background: '#fff', border: '1px solid var(--line-2)', borderRadius: 14,
+        padding: '16px 14px', boxShadow: 'var(--shadow-soft)',
+        display: 'flex', flexDirection: 'column', gap: 14,
+      }}>
+        {children}
+        {hint && (
+          <div style={{
+            marginTop: 2, padding: '6px 10px', borderRadius: 8,
+            background: 'var(--accent-soft)', fontSize: 11, color: 'var(--accent-ink)',
+          }}>
+            {hint}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function KeyInput({ label, labelColor, placeholder, value, onChange, docsUrl, docsLabel, accent }: {
+  label: string; labelColor?: string; placeholder: string; value: string;
+  onChange: (v: string) => void; docsUrl: string; docsLabel: string; accent?: boolean
+}) {
+  const [show, setShow] = useState(false)
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
+        <label style={{ fontSize: 12, fontWeight: 600, color: labelColor ?? 'var(--ink-2)', display: 'flex', alignItems: 'center', gap: 5 }}>
+          {labelColor && (
+            <span style={{ width: 7, height: 7, borderRadius: '50%', background: labelColor, flexShrink: 0 }} />
+          )}
+          {label}
+        </label>
+        <a href={docsUrl} target="_blank" rel="noopener noreferrer"
+          style={{ fontSize: 11, color: 'var(--accent)', textDecoration: 'none' }}>
+          {docsLabel} →
+        </a>
+      </div>
+      <div style={{
+        display: 'flex', alignItems: 'center',
+        border: `1px solid ${accent ? 'rgba(99,102,241,.35)' : 'var(--line-2)'}`,
+        borderRadius: 9, overflow: 'hidden',
+        background: accent ? 'rgba(238,242,255,.3)' : '#fff',
+      }}>
+        <input
+          type={show ? 'text' : 'password'}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          placeholder={placeholder}
+          style={{
+            flex: 1, border: 'none', outline: 'none', padding: '8px 10px',
+            fontFamily: 'var(--font-mono)', fontSize: 12,
+            background: 'transparent', color: 'var(--ink)',
+          }}
+        />
+        <button onClick={() => setShow(s => !s)} style={{
+          border: 'none', background: 'transparent', padding: '0 8px',
+          color: 'var(--muted)', cursor: 'pointer', fontSize: 11,
+        }}>
+          {show ? '隐藏' : '显示'}
+        </button>
+        {value && (
+          <button onClick={() => onChange('')} style={{
+            border: 'none', background: 'transparent', padding: '0 7px',
+            color: 'var(--muted-2)', cursor: 'pointer', fontSize: 11,
+          }}>✕</button>
+        )}
+      </div>
+    </div>
+  )
+}

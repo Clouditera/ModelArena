@@ -6,11 +6,12 @@ export * from './zhipu/index'
 export * from './deepseek/index'
 export * from './moonshot/index'
 export * from './qwen/index'
+export * from './minimax/index'
 export * from './cloudrouter/index'
 export * from './web/models'
 export * from './web/protocol'
 
-import type { AppSettings, CloudRouterVendor, ModelInfo } from '../types/index'
+import type { AppSettings, CloudRouterVendor, ModelInfo, ProviderName } from '../types/index'
 import type { Provider } from './provider'
 import { OpenAIProvider } from './openai/index'
 import { AnthropicProvider } from './anthropic/index'
@@ -19,7 +20,9 @@ import { ZhipuProvider } from './zhipu/index'
 import { DeepSeekProvider } from './deepseek/index'
 import { MoonshotProvider } from './moonshot/index'
 import { QwenProvider } from './qwen/index'
+import { MiniMaxProvider } from './minimax/index'
 import { CloudRouterProvider } from './cloudrouter/index'
+import { RelayProvider } from './relay/index'
 import { WEB_MODELS } from './web/models'
 
 const OPENAI_MODELS: ModelInfo[] = [
@@ -66,9 +69,9 @@ const ZHIPU_MODELS: ModelInfo[] = [
 ]
 
 const MINIMAX_MODELS: ModelInfo[] = [
-  { id: 'minimax-m2.1', name: 'MiniMax M2.1', provider: 'cloudrouter', vendor: 'MiniMax', tag: '通用旗舰', ctx: '128K', color: '#e63946', glyph: 'M' },
-  { id: 'minimax-m2.5', name: 'MiniMax M2.5', provider: 'cloudrouter', vendor: 'MiniMax', tag: '均衡能力', ctx: '128K', color: '#e63946', glyph: 'M' },
-  { id: 'minimax-m2.7', name: 'MiniMax M2.7', provider: 'cloudrouter', vendor: 'MiniMax', tag: '创意写作', ctx: '128K', color: '#e63946', glyph: 'M' },
+  { id: 'minimax-m2.1', name: 'MiniMax M2.1', provider: 'minimax', vendor: 'MiniMax', tag: '通用旗舰', ctx: '128K', color: '#e63946', glyph: 'M' },
+  { id: 'minimax-m2.5', name: 'MiniMax M2.5', provider: 'minimax', vendor: 'MiniMax', tag: '均衡能力', ctx: '128K', color: '#e63946', glyph: 'M' },
+  { id: 'minimax-m2.7', name: 'MiniMax M2.7', provider: 'minimax', vendor: 'MiniMax', tag: '创意写作', ctx: '128K', color: '#e63946', glyph: 'M' },
 ]
 
 const MIMO_MODELS: ModelInfo[] = [
@@ -130,29 +133,62 @@ const PREFIX_MAP: [string, PrefixEntry][] = [
   ['moonshot-', { direct: 'moonshot',  cr: 'kimi'     }],
   ['kimi-',     { direct: 'moonshot',  cr: 'kimi'     }],
   ['qwen-',     { direct: 'qwen',      cr: null       }],
-  ['minimax-',  { direct: null,        cr: 'minimax'  }],
-  ['abab',      { direct: null,        cr: 'minimax'  }],
+  ['minimax-',  { direct: 'minimax',    cr: 'minimax'  }],
+  ['abab',      { direct: null,         cr: 'minimax'  }],
   // mimo- 无专属 CR vendor，走通用兜底逻辑
 ]
 
 export function buildRegistry(settings: AppSettings): Map<string, Provider> {
   const registry = new Map<string, Provider>()
   const { apiKeys, cloudRouterKeys } = settings
+  const mode = settings.keyMode ?? 'direct'
 
-  // 直连厂商 providers
-  if (apiKeys?.openai)    registry.set('openai',    new OpenAIProvider(apiKeys.openai))
-  if (apiKeys?.anthropic) registry.set('anthropic', new AnthropicProvider(apiKeys.anthropic))
-  if (apiKeys?.gemini)    registry.set('gemini',    new GeminiProvider(apiKeys.gemini))
-  if (apiKeys?.zhipu)     registry.set('zhipu',     new ZhipuProvider(apiKeys.zhipu))
-  if (apiKeys?.deepseek)  registry.set('deepseek',  new DeepSeekProvider(apiKeys.deepseek))
-  if (apiKeys?.moonshot)  registry.set('moonshot',  new MoonshotProvider(apiKeys.moonshot))
-  if (apiKeys?.qwen)      registry.set('qwen',      new QwenProvider(apiKeys.qwen))
+  if (mode === 'direct') {
+    if (apiKeys?.openai)    registry.set('openai',    new OpenAIProvider(apiKeys.openai))
+    if (apiKeys?.anthropic) registry.set('anthropic', new AnthropicProvider(apiKeys.anthropic))
+    if (apiKeys?.gemini)    registry.set('gemini',    new GeminiProvider(apiKeys.gemini))
+    if (apiKeys?.zhipu)     registry.set('zhipu',     new ZhipuProvider(apiKeys.zhipu))
+    if (apiKeys?.deepseek)  registry.set('deepseek',  new DeepSeekProvider(apiKeys.deepseek))
+    if (apiKeys?.moonshot)  registry.set('moonshot',  new MoonshotProvider(apiKeys.moonshot))
+    if (apiKeys?.qwen)      registry.set('qwen',      new QwenProvider(apiKeys.qwen))
+    if (apiKeys?.minimax)   registry.set('minimax',   new MiniMaxProvider(apiKeys.minimax))
 
-  // 每个厂商的 CR provider
-  const vendors: CloudRouterVendor[] = ['gpt', 'claude', 'gemini', 'glm', 'kimi', 'deepseek', 'minimax']
-  for (const vendor of vendors) {
-    const key = cloudRouterKeys?.[vendor]
-    if (key) registry.set(`cr:${vendor}`, getCrProvider(vendor, key))
+    const vendors: CloudRouterVendor[] = ['gpt', 'claude', 'gemini', 'glm', 'kimi', 'deepseek', 'minimax']
+    for (const vendor of vendors) {
+      const key = cloudRouterKeys?.[vendor]
+      if (key) registry.set(`cr:${vendor}`, getCrProvider(vendor, key))
+    }
+  } else {
+    // relay 模式
+    const baseUrl = settings.relayBaseUrl
+    if (settings.relayKeyMode === 'per-vendor') {
+      // ProviderName → CloudRouterVendor 的映射（用于从旧 cloudRouterKeys 回退）
+      const providerToCrVendor: Partial<Record<ProviderName, CloudRouterVendor>> = {
+        openai: 'gpt', anthropic: 'claude', gemini: 'gemini',
+        zhipu: 'glm', moonshot: 'kimi', deepseek: 'deepseek', minimax: 'minimax',
+      }
+      const relayVendors: ProviderName[] = ['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'qwen', 'minimax']
+      for (const vendor of relayVendors) {
+        // 优先用 relayVendorKeys，没有则回退到 cloudRouterKeys
+        const crVendor = providerToCrVendor[vendor]
+        const key = settings.relayVendorKeys?.[vendor]
+          ?? (crVendor ? settings.cloudRouterKeys?.[crVendor] : undefined)
+        if (!key) continue
+        // CloudRouter key（cr- 开头）不需要 baseUrl，直接用固定端点
+        if (key.startsWith('cr-')) {
+          registry.set(`relay:${vendor}`, new CloudRouterProvider(key))
+        } else if (baseUrl) {
+          registry.set(`relay:${vendor}`, new RelayProvider(baseUrl, key))
+        }
+      }
+    } else if (settings.relayApiKey) {
+      // CloudRouter key（cr- 开头）不需要 baseUrl，直接用固定端点
+      if (settings.relayApiKey.startsWith('cr-')) {
+        registry.set('relay', new CloudRouterProvider(settings.relayApiKey))
+      } else if (baseUrl) {
+        registry.set('relay', new RelayProvider(baseUrl, settings.relayApiKey))
+      }
+    }
   }
 
   if (_webProvider) registry.set('web', _webProvider)
@@ -161,51 +197,76 @@ export function buildRegistry(settings: AppSettings): Map<string, Provider> {
 
 export async function listAvailableModelsAsync(settings: AppSettings, includeWebModels = false): Promise<ModelInfo[]> {
   const { apiKeys, cloudRouterKeys } = settings
+  const mode = settings.keyMode ?? 'direct'
 
   const configuredDirect = new Set<string>()
-  if (apiKeys?.openai)    configuredDirect.add('openai')
-  if (apiKeys?.anthropic) configuredDirect.add('anthropic')
-  if (apiKeys?.gemini)    configuredDirect.add('gemini')
-  if (apiKeys?.zhipu)     configuredDirect.add('zhipu')
-  if (apiKeys?.deepseek)  configuredDirect.add('deepseek')
-  if (apiKeys?.moonshot)  configuredDirect.add('moonshot')
-  if (apiKeys?.qwen)      configuredDirect.add('qwen')
 
-  // CR key 也让对应静态模型可用
-  const crVendorToProvider: Partial<Record<CloudRouterVendor, string>> = {
-    gpt: 'openai', claude: 'anthropic', gemini: 'gemini',
-    glm: 'zhipu', kimi: 'moonshot', deepseek: 'deepseek',
-  }
-  if (cloudRouterKeys) {
-    for (const [vendor, key] of Object.entries(cloudRouterKeys) as [CloudRouterVendor, string][]) {
-      if (key && crVendorToProvider[vendor]) configuredDirect.add(crVendorToProvider[vendor]!)
+  if (mode === 'relay') {
+    // relay 模式：有配置的厂商才可用
+    if (settings.relayKeyMode === 'per-vendor') {
+      const providerToCrVendor: Partial<Record<string, CloudRouterVendor>> = {
+        openai: 'gpt', anthropic: 'claude', gemini: 'gemini',
+        zhipu: 'glm', moonshot: 'kimi', deepseek: 'deepseek', minimax: 'minimax',
+      }
+      const vendorToProvider: Partial<Record<string, string>> = {
+        openai: 'openai', anthropic: 'anthropic', gemini: 'gemini',
+        zhipu: 'zhipu', deepseek: 'deepseek', moonshot: 'moonshot',
+        qwen: 'qwen', minimax: 'minimax',
+      }
+      for (const [vendor, provName] of Object.entries(vendorToProvider)) {
+        const crVendor = providerToCrVendor[vendor]
+        const key = settings.relayVendorKeys?.[vendor as ProviderName]
+          ?? (crVendor ? settings.cloudRouterKeys?.[crVendor] : undefined)
+        if (key) configuredDirect.add(provName!)
+      }
+    } else if (settings.relayBaseUrl && settings.relayApiKey) {
+      ;['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'qwen', 'minimax', 'cloudrouter'].forEach(p => configuredDirect.add(p))
     }
+  } else {
+    if (apiKeys?.openai)    configuredDirect.add('openai')
+    if (apiKeys?.anthropic) configuredDirect.add('anthropic')
+    if (apiKeys?.gemini)    configuredDirect.add('gemini')
+    if (apiKeys?.zhipu)     configuredDirect.add('zhipu')
+    if (apiKeys?.deepseek)  configuredDirect.add('deepseek')
+    if (apiKeys?.moonshot)  configuredDirect.add('moonshot')
+    if (apiKeys?.qwen)      configuredDirect.add('qwen')
+    if (apiKeys?.minimax)   configuredDirect.add('minimax')
+
+    const crVendorToProvider: Partial<Record<CloudRouterVendor, string>> = {
+      gpt: 'openai', claude: 'anthropic', gemini: 'gemini',
+      glm: 'zhipu', kimi: 'moonshot', deepseek: 'deepseek',
+      minimax: 'minimax',
+    }
+    if (cloudRouterKeys) {
+      for (const [vendor, key] of Object.entries(cloudRouterKeys) as [CloudRouterVendor, string][]) {
+        if (key && crVendorToProvider[vendor]) configuredDirect.add(crVendorToProvider[vendor]!)
+      }
+    }
+
+    const hasAnyCrKey = cloudRouterKeys && Object.values(cloudRouterKeys).some(k => !!k)
+    if (hasAnyCrKey) configuredDirect.add('cloudrouter')
   }
 
-  // 有任意 CR key 时，cloudrouter provider 模型（minimax / mimo）标为可用
-  const hasAnyCrKey = cloudRouterKeys && Object.values(cloudRouterKeys).some(k => !!k)
-  if (hasAnyCrKey) configuredDirect.add('cloudrouter')
-
-  // 并行拉取各厂商 CR 模型列表
+  // 并行拉取 CR 模型列表（仅 direct 模式）
   const crModels: ModelInfo[] = []
-  const vendors: CloudRouterVendor[] = ['gpt', 'claude', 'gemini', 'glm', 'kimi', 'deepseek', 'minimax']
-  await Promise.allSettled(
-    vendors.map(async vendor => {
-      const key = cloudRouterKeys?.[vendor]
-      if (!key) return
-      const provider = getCrProvider(vendor, key)
-      const models = await provider.listModelsAsync()
-      crModels.push(...models)
-    })
-  )
+  if (mode === 'direct') {
+    const vendors: CloudRouterVendor[] = ['gpt', 'claude', 'gemini', 'glm', 'kimi', 'deepseek', 'minimax']
+    await Promise.allSettled(
+      vendors.map(async vendor => {
+        const key = cloudRouterKeys?.[vendor]
+        if (!key) return
+        const provider = getCrProvider(vendor, key)
+        const models = await provider.listModelsAsync()
+        crModels.push(...models)
+      })
+    )
+  }
 
-  // 标注直连模型可用性
   const staticModels = STATIC_API_MODELS.map(m => ({
     ...m,
     available: configuredDirect.has(m.provider),
   }))
 
-  // CR 模型去重（直连已有的不重复添加）
   const directIds = new Set(staticModels.filter(m => m.available).map(m => m.id))
   const crAvailable = crModels
     .filter(m => !directIds.has(m.id))
@@ -224,31 +285,38 @@ export async function listAvailableModelsAsync(settings: AppSettings, includeWeb
 // 同步版本：仅用于初始化占位，不含 CR 动态模型
 export function listAvailableModels(settings: AppSettings, includeWebModels = false): ModelInfo[] {
   const { apiKeys, cloudRouterKeys } = settings
-  const configuredDirect = new Set<string>()
-  if (apiKeys?.openai)    configuredDirect.add('openai')
-  if (apiKeys?.anthropic) configuredDirect.add('anthropic')
-  if (apiKeys?.gemini)    configuredDirect.add('gemini')
-  if (apiKeys?.zhipu)     configuredDirect.add('zhipu')
-  if (apiKeys?.deepseek)  configuredDirect.add('deepseek')
-  if (apiKeys?.moonshot)  configuredDirect.add('moonshot')
-  if (apiKeys?.qwen)      configuredDirect.add('qwen')
+  const mode = settings.keyMode ?? 'direct'
 
-  // CR 已配置的厂商对应的静态模型标为可用
-  const crVendorToProvider: Partial<Record<CloudRouterVendor, string>> = {
-    gpt: 'openai', claude: 'anthropic', gemini: 'gemini',
-    glm: 'zhipu', kimi: 'moonshot', deepseek: 'deepseek',
-  }
-  if (cloudRouterKeys) {
-    for (const [vendor, key] of Object.entries(cloudRouterKeys) as [CloudRouterVendor, string][]) {
-      if (key && crVendorToProvider[vendor]) {
-        configuredDirect.add(crVendorToProvider[vendor]!)
+  const configuredDirect = new Set<string>()
+
+  if (mode === 'relay') {
+    if (settings.relayBaseUrl && settings.relayApiKey) {
+      ;['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'qwen', 'minimax', 'cloudrouter'].forEach(p => configuredDirect.add(p))
+    }
+  } else {
+    if (apiKeys?.openai)    configuredDirect.add('openai')
+    if (apiKeys?.anthropic) configuredDirect.add('anthropic')
+    if (apiKeys?.gemini)    configuredDirect.add('gemini')
+    if (apiKeys?.zhipu)     configuredDirect.add('zhipu')
+    if (apiKeys?.deepseek)  configuredDirect.add('deepseek')
+    if (apiKeys?.moonshot)  configuredDirect.add('moonshot')
+    if (apiKeys?.qwen)      configuredDirect.add('qwen')
+    if (apiKeys?.minimax)   configuredDirect.add('minimax')
+
+    const crVendorToProvider: Partial<Record<CloudRouterVendor, string>> = {
+      gpt: 'openai', claude: 'anthropic', gemini: 'gemini',
+      glm: 'zhipu', kimi: 'moonshot', deepseek: 'deepseek',
+      minimax: 'minimax',
+    }
+    if (cloudRouterKeys) {
+      for (const [vendor, key] of Object.entries(cloudRouterKeys) as [CloudRouterVendor, string][]) {
+        if (key && crVendorToProvider[vendor]) configuredDirect.add(crVendorToProvider[vendor]!)
       }
     }
-  }
 
-  // 有任意 CR key 时，cloudrouter provider 模型（minimax / mimo）标为可用
-  const hasAnyCrKey = cloudRouterKeys && Object.values(cloudRouterKeys).some(k => !!k)
-  if (hasAnyCrKey) configuredDirect.add('cloudrouter')
+    const hasAnyCrKey = cloudRouterKeys && Object.values(cloudRouterKeys).some(k => !!k)
+    if (hasAnyCrKey) configuredDirect.add('cloudrouter')
+  }
 
   const result = STATIC_API_MODELS.map(m => ({ ...m, available: configuredDirect.has(m.provider) }))
 
@@ -268,6 +336,25 @@ export function resolveProvider(
   if (modelId.startsWith('web:')) {
     const p = registry.get('web')
     return p ? { provider: p, resolvedModelId: modelId } : null
+  }
+
+  // relay 模式：所有非 web 模型直接走中转
+  if (settings.keyMode === 'relay') {
+    if (settings.relayKeyMode === 'per-vendor') {
+      // 按前缀找到厂商，再找对应的 relay provider
+      const resolvedId = modelId.includes('/') ? modelId.split('/').slice(1).join('/') : modelId
+      for (const [prefix, { direct }] of PREFIX_MAP) {
+        if (resolvedId.toLowerCase().startsWith(prefix) && direct) {
+          const p = registry.get(`relay:${direct}`)
+          if (p) return { provider: p, resolvedModelId: resolvedId }
+          // 找到了前缀匹配但该厂商 key 未配置，不跨厂商兜底，直接返回 null
+          return null
+        }
+      }
+      return null
+    }
+    const relayProvider = registry.get('relay')
+    return relayProvider ? { provider: relayProvider, resolvedModelId: modelId } : null
   }
 
   // 兼容旧格式 "vendor/model"（如 openai/gpt-4o）

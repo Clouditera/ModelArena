@@ -49,3 +49,29 @@ a { color: inherit; }
 /* 历史对话删除按钮 hover 显示 */
 .hist-item:hover .hist-del { opacity: 1 !important; }
 .hist-item:hover > button:first-child { background: #f3f4f6; }
+
+/* 左侧边栏按钮 hover */
+.sidebar-btn:hover {
+  background: #f3f5fa !important;
+  border-color: #d8dce8 !important;
+  color: var(--ink-2) !important;
+}
+.sidebar-btn:active { transform: scale(.98); }
+
+.mode-btn:hover:not([data-active='true']) {
+  background: rgba(47,91,255,.07) !important;
+  border-color: rgba(47,91,255,.3) !important;
+  color: #2f5bff !important;
+}
+
+.layout-btn:hover:not([data-active='true']) {
+  background: rgba(15,22,38,.06) !important;
+  color: var(--ink-2) !important;
+}
+
+.save-btn:hover {
+  background: #1a46e8 !important;
+}
+.save-btn:active {
+  transform: scale(.98);
+}

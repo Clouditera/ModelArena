@@ -2,6 +2,15 @@ import React, { useEffect, useRef, useState } from 'react'
 import ReactDOM from 'react-dom'
 import type { ModelInfo, Message } from '@model-arena/core'
 import { IconStop, IconRefresh, IconChevron, IconCopy } from './Icons'
+import iconChatGPT from '../../public/icons/chatGPT.svg'
+import iconClaude from '../../public/icons/Claude.svg'
+import iconGemini from '../../public/icons/Gemini.svg'
+import iconDeepSeek from '../../public/icons/deepseek.svg'
+import iconKIMI from '../../public/icons/KIMI.svg'
+import iconQwen from '../../public/icons/千问.svg'
+import iconGLM from '../../public/icons/智谱GLM.svg'
+import iconMiniMax from '../../public/icons/MiniMax.svg'
+import iconXiaoMiMiMo from '../../public/icons/xiaomimimo.svg'
 
 interface Pane {
   id: string
@@ -106,7 +115,7 @@ export default function PaneChat({ pane, model, availableModels, onChangeModel, 
             boxShadow: '0 20px 40px -16px rgba(15,22,38,.22), 0 4px 12px -4px rgba(15,22,38,.1)',
             maxHeight: 400, overflowY: 'auto',
           }}>
-            {Object.entries(grouped).map(([vendor, models]) => (
+            {Object.entries(grouped).filter(([vendor]) => vendor !== 'CloudRouter').map(([vendor, models]) => (
               <div key={vendor}>
                 <div style={{
                   padding: '5px 8px 2px', fontSize: 10, fontWeight: 600,
@@ -169,9 +178,6 @@ export default function PaneChat({ pane, model, availableModels, onChangeModel, 
             <ModelBadge model={model} size={36} fontSize={15} />
             <div style={{ fontSize: 12, lineHeight: 1.5, maxWidth: 200 }}>
               <strong style={{ color: 'var(--ink-2)' }}>{model.name}</strong>
-              <div style={{ marginTop: 4, fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--muted-2)' }}>
-                {model.tag} · ctx {model.ctx}
-              </div>
             </div>
           </div>
         )}
@@ -204,18 +210,49 @@ export default function PaneChat({ pane, model, availableModels, onChangeModel, 
   )
 }
 
+function getModelIcon(model: ModelInfo): string | null {
+  const webMap: Record<string, string> = {
+    'web:chatgpt': iconChatGPT,
+    'web:claude':  iconClaude,
+    'web:gemini':  iconGemini,
+    'web:kimi':    iconKIMI,
+    'web:qwen':    iconQwen,
+    'web:glm':     iconGLM,
+  }
+  if (model.id in webMap) return webMap[model.id]
+
+  const vendorMap: Record<string, string> = {
+    'OpenAI':      iconChatGPT,
+    'Anthropic':   iconClaude,
+    'Google':      iconGemini,
+    'DeepSeek':    iconDeepSeek,
+    'Moonshot AI': iconKIMI,
+    '阿里云':       iconQwen,
+    '智谱 AI':      iconGLM,
+    'MiniMax':     iconMiniMax,
+    'MiMo':        iconXiaoMiMiMo,
+  }
+  return vendorMap[model.vendor] ?? null
+}
+
 function ModelBadge({ model, status, size = 24, fontSize = 10 }: {
   model: ModelInfo; status?: string; size?: number; fontSize?: number
 }) {
+  const icon = getModelIcon(model)
   return (
     <span style={{
       width: size, height: size, borderRadius: '50%',
-      background: model.color, color: '#fff',
+      background: icon ? '#f0f2f7' : model.color,
+      color: '#fff',
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       fontWeight: 800, fontSize, position: 'relative',
       boxShadow: '0 0 0 2px #fff', flexShrink: 0,
+      overflow: 'hidden',
     }}>
-      {model.glyph}
+      {icon
+        ? <img src={icon} alt={model.name} style={{ width: '78%', height: '78%', objectFit: 'contain' }} />
+        : model.glyph
+      }
       {status !== undefined && (
         <span style={{
           position: 'absolute', right: -1, bottom: -1, width: 8, height: 8, borderRadius: '50%',
@@ -263,10 +300,6 @@ function AssistantBubble({ text, streaming, model }: { text: string; streaming: 
           <button onClick={copy} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--muted-2)', display: 'flex', alignItems: 'center', gap: 3 }}>
             <IconCopy size={12} /> 复制
           </button>
-          <span>·</span>
-          <span style={{ fontFamily: 'var(--font-mono)' }}>{model.ctx}</span>
-          <span>·</span>
-          <span>{model.tag}</span>
         </div>
       )}
     </div>

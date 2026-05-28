@@ -53,7 +53,7 @@ export default function MiniComposer({ paneCount, streaming, onSend, onStopAll }
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
           rows={1}
-          placeholder={`问 ${paneCount} 个模型…`}
+          placeholder={`问 ${paneCount} 个模型…   Enter 发送 · Shift+Enter 换行`}
           style={{
             flex: 1, border: 'none', outline: 'none', resize: 'none',
             fontFamily: 'inherit', fontSize: 13.5, lineHeight: 1.5,
@@ -80,21 +80,6 @@ export default function MiniComposer({ paneCount, streaming, onSend, onStopAll }
             <IconSend size={14} />
           </button>
         )}
-      </div>
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        marginTop: 5, fontSize: 10.5, color: 'var(--muted-2)', padding: '0 2px',
-      }}>
-        <span style={{
-          display: 'inline-flex', alignItems: 'center', gap: 4,
-          padding: '2px 7px', borderRadius: 999,
-          background: 'var(--accent-soft)', color: 'var(--accent-ink)',
-          fontWeight: 600,
-        }}>
-          <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--accent)', display: 'inline-block' }} />
-          广播到 {paneCount} 路
-        </span>
-        <span>Enter 发送 · Shift+Enter 换行</span>
       </div>
     </div>
   )
