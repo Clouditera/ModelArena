@@ -5,7 +5,7 @@ export default defineConfig({
   extensionApi: 'chrome',
   manifest: {
     name: 'ModelArena',
-    version: '0.2.0',
+    version: '0.2.1',
     description: '同屏对比主流大模型，快速找到最优解',
     permissions: ['storage', 'contextMenus', 'activeTab', 'scripting', 'tabs'],
     host_permissions: [
