@@ -109,7 +109,7 @@ export default function OptionsApp() {
       cloudRouterKeys: newCrKeys,
       relayBaseUrl: relayBaseUrl.trim() || undefined,
       relayApiKey: newRelayKey,
-      relayKeyMode: relayKeyMode,
+      relayKeyMode: Object.values(newRelayVendorKeys).some(v => !!v) ? 'per-vendor' : 'single',
       relayVendorKeys: newRelayVendorKeys,
       keyMode: mode,
     }
@@ -196,50 +196,42 @@ export default function OptionsApp() {
             ))}
           </Column>
         ) : (
-          <Column title="三方中转站" accent="#0891b2" desc="配置兼容 OpenAI Chat Completions 接口的中转站，选择此模式后厂商直连配置不生效。">
-            {/* Base URL */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+
+            {/* ── 上区：统一 Key ── */}
             <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL</div>
-              <input type="text" value={relayBaseUrl} onChange={e => setRelayBaseUrl(e.target.value)}
-                placeholder="https://api.apiyi.com/v1"
-                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 9, border: '1px solid rgba(8,145,178,.35)', background: 'rgba(236,254,255,.3)', fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)', outline: 'none' }}
-              />
-            </div>
-            {/* Key 模式选择 */}
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 8 }}>Key 配置方式</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                {([
-                  { value: 'single',     label: '统一 Key',       desc: '一个 Key 路由所有模型' },
-                  { value: 'per-vendor', label: '按厂商独立 Key', desc: '每个厂商使用单独的 Key' },
-                ] as const).map(opt => (
-                  <label key={opt.value} style={{
-                    display: 'flex', alignItems: 'center', gap: 10,
-                    padding: '9px 12px', borderRadius: 9, cursor: 'pointer',
-                    border: `1px solid ${relayKeyMode === opt.value ? 'rgba(8,145,178,.5)' : 'var(--line-2)'}`,
-                    background: relayKeyMode === opt.value ? 'rgba(236,254,255,.6)' : '#fff',
-                    transition: 'all .15s',
-                  }}>
-                    <input type="radio" name="relayKeyMode" value={opt.value}
-                      checked={relayKeyMode === opt.value}
-                      onChange={() => setRelayKeyMode(opt.value)}
-                      style={{ accentColor: '#0891b2', width: 14, height: 14, flexShrink: 0 }}
-                    />
-                    <div>
-                      <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink)' }}>{opt.label}</div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>{opt.desc}</div>
-                    </div>
-                  </label>
-                ))}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 5 }}>
+                <span style={{ width: 3, height: 16, borderRadius: 2, background: '#0891b2', flexShrink: 0 }} />
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>统一 Key</span>
+              </div>
+              <p style={{ margin: '0 0 12px', fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>一个 Key 路由所有模型，适合大多数中转站。</p>
+              <div style={{ background: '#fff', border: '1px solid var(--line-2)', borderRadius: 14, padding: '16px 14px', boxShadow: 'var(--shadow-soft)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL</div>
+                  <input type="text" value={relayBaseUrl} onChange={e => setRelayBaseUrl(e.target.value)}
+                    placeholder="https://api.apiyi.com/v1"
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 9, border: '1px solid rgba(8,145,178,.35)', background: 'rgba(236,254,255,.3)', fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)', outline: 'none' }}
+                  />
+                </div>
+                <KeyInput label="API Key" placeholder="sk-..." value={relayApiKey} onChange={setRelayApiKey} docsUrl="https://api.apiyi.com/" docsLabel="获取" />
               </div>
             </div>
-            {/* 统一 Key */}
-            {relayKeyMode === 'single' && (
-              <KeyInput label="API Key" placeholder="sk-..." value={relayApiKey} onChange={setRelayApiKey} docsUrl="https://api.apiyi.com/" docsLabel="获取" />
-            )}
-            {/* 按厂商独立 Key */}
-            {relayKeyMode === 'per-vendor' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+
+            {/* ── 下区：按厂商独立 Key ── */}
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 5 }}>
+                <span style={{ width: 3, height: 16, borderRadius: 2, background: '#6366f1', flexShrink: 0 }} />
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>按厂商独立 Key</span>
+              </div>
+              <p style={{ margin: '0 0 12px', fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>每个厂商使用单独的 Key，优先级高于统一 Key。配置了哪个厂商的 Key，该厂商模型即可用。</p>
+              <div style={{ background: '#fff', border: '1px solid var(--line-2)', borderRadius: 14, padding: '16px 14px', boxShadow: 'var(--shadow-soft)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL（共用）</div>
+                  <input type="text" value={relayBaseUrl} onChange={e => setRelayBaseUrl(e.target.value)}
+                    placeholder="https://api.apiyi.com/v1"
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 9, border: '1px solid rgba(99,102,241,.3)', background: 'rgba(238,242,255,.3)', fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)', outline: 'none' }}
+                  />
+                </div>
                 {PROVIDERS.map(p => (
                   <KeyInput
                     key={p.key}
@@ -252,8 +244,9 @@ export default function OptionsApp() {
                   />
                 ))}
               </div>
-            )}
-          </Column>
+            </div>
+
+          </div>
         )}
       </div>
     </div>
