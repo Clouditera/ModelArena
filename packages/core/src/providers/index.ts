@@ -174,16 +174,21 @@ export function buildRegistry(settings: AppSettings): Map<string, Provider> {
         const key = settings.relayVendorKeys?.[vendor]
           ?? (crVendor ? settings.cloudRouterKeys?.[crVendor] : undefined)
         if (!key) continue
-        // CloudRouter key（cr- 开头）不需要 baseUrl，直接用固定端点
-        if (key.startsWith('cr-')) {
+        // cr- 前缀 key 或 baseUrl 指向 CloudRouter，均用 CloudRouterProvider（多端点路由）
+        const isCrKey = key.startsWith('cr-')
+        const isCrUrl = !!baseUrl && baseUrl.includes('cloudrouter')
+        if (isCrKey || isCrUrl) {
           registry.set(`relay:${vendor}`, new CloudRouterProvider(key))
         } else if (baseUrl) {
           registry.set(`relay:${vendor}`, new RelayProvider(baseUrl, key))
         }
       }
     } else if (settings.relayApiKey) {
-      // CloudRouter key（cr- 开头）不需要 baseUrl，直接用固定端点
-      if (settings.relayApiKey.startsWith('cr-')) {
+      const baseUrl = settings.relayBaseUrl
+      // cr- 前缀 key 或 baseUrl 指向 CloudRouter，均用 CloudRouterProvider（多端点路由）
+      const isCrKey = settings.relayApiKey.startsWith('cr-')
+      const isCrUrl = !!baseUrl && baseUrl.includes('cloudrouter')
+      if (isCrKey || isCrUrl) {
         registry.set('relay', new CloudRouterProvider(settings.relayApiKey))
       } else if (baseUrl) {
         registry.set('relay', new RelayProvider(baseUrl, settings.relayApiKey))
