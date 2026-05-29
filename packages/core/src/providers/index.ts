@@ -30,7 +30,6 @@ const OPENAI_MODELS: ModelInfo[] = [
   { id: 'gpt-5.3-codex',       name: 'GPT-5.3 Codex',       provider: 'openai', vendor: 'OpenAI', tag: '代码专精',   ctx: '128K', color: '#0f1626', glyph: 'G' },
   { id: 'gpt-5.3-codex-spark', name: 'GPT-5.3 Codex Spark', provider: 'openai', vendor: 'OpenAI', tag: '代码加速',   ctx: '128K', color: '#0f1626', glyph: 'G' },
   { id: 'gpt-5.2',             name: 'GPT-5.2',             provider: 'openai', vendor: 'OpenAI', tag: '均衡旗舰',   ctx: '128K', color: '#0f1626', glyph: 'G' },
-  { id: 'gpt-5.2-codex',       name: 'GPT-5.2 Codex',       provider: 'openai', vendor: 'OpenAI', tag: '代码均衡',   ctx: '128K', color: '#0f1626', glyph: 'G' },
 ]
 
 const ANTHROPIC_MODELS: ModelInfo[] = [
