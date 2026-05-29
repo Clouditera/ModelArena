@@ -179,13 +179,26 @@ export function buildRegistry(settings: AppSettings): Map<string, Provider> {
           registry.set(`relay:${vendor}`, new RelayProvider(baseUrl, key))
         }
       }
-    } else if (settings.relayApiKey) {
-      const key = settings.relayApiKey
-      if (key.startsWith('cr-')) {
-        registry.set('relay', new CloudRouterProvider(key))
-      } else if (baseUrl) {
-        registry.set('relay', new RelayProvider(baseUrl, key))
-      }
+    } else {
+      // 统一 Key 模式：优先读 relayStations，向后兼容单站点旧字段
+      const stations = settings.relayStations?.length
+        ? settings.relayStations
+        : settings.relayApiKey
+          ? [{ baseUrl: settings.relayBaseUrl, apiKey: settings.relayApiKey }]
+          : []
+      stations.forEach((station, i) => {
+        const key = station.apiKey ?? ''
+        const url = station.baseUrl ?? ''
+        if (!key) return
+        let provider: Provider
+        if (key.startsWith('cr-')) {
+          provider = new CloudRouterProvider(key)
+        } else if (url) {
+          provider = new RelayProvider(url, key)
+        } else return
+        registry.set(`relay:${i}`, provider)
+        if (i === 0) registry.set('relay', provider)
+      })
     }
   }
 
@@ -399,6 +412,14 @@ export function resolveProvider(
         }
       }
       return null
+    }
+    // 统一 Key：先按各站 defaultModels 匹配，再回落首个站点
+    const stations = settings.relayStations ?? []
+    for (let i = 0; i < stations.length; i++) {
+      if (stations[i].defaultModels?.includes(modelId)) {
+        const p = registry.get(`relay:${i}`)
+        if (p) return { provider: p, resolvedModelId: modelId }
+      }
     }
     const relayProvider = registry.get('relay')
     return relayProvider ? { provider: relayProvider, resolvedModelId: modelId } : null
