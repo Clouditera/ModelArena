@@ -67,11 +67,19 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 const LAYOUT_COUNTS = { 1: 1, 2: 2, 4: 4, 6: 6 } as const
 
+// 旧模型 ID → 新模型 ID 的迁移映射
+const MODEL_ID_MIGRATION: Record<string, string> = {
+  'gemini-3.1-pro-high':            'gemini-2.5-pro',
+  'gemini-3.1-pro-low':             'gemini-2.5-flash',
+  'gemini-3.1-flash-image':         'gemini-2.5-flash',
+  'gemini-3.1-flash-image-preview': 'gemini-2.5-flash',
+}
+
 const DEFAULT_MODEL_IDS = [
   'gpt-5.4',
   'claude-sonnet-4-6',
   'deepseek-v4-pro',
-  'gemini-3.1-pro-high',
+  'gemini-2.5-pro',
   'kimi-k2.6',
   'glm-5.1',
 ]
@@ -138,14 +146,17 @@ export const useArenaStore = create<ArenaState>()(
         set({ availableModels: listAvailableModels(get().settings, true) })
         listAvailableModelsAsync(get().settings, true).then(models => {
           set({ availableModels: models })
-          // 把 pane 里不可用的 model 自动切换到第一个可用的
+          // 把 pane 里不可用的 model 自动切换：先按迁移映射，再回落第一个可用
           const availableIds = new Set(models.filter(m => m.available !== false).map(m => m.id))
           if (availableIds.size > 0) {
             const firstId = models.find(m => m.available !== false)!.id
             set(s => ({
-              panes: s.panes.map(p =>
-                availableIds.has(p.modelId) ? p : { ...p, modelId: firstId }
-              )
+              panes: s.panes.map(p => {
+                if (availableIds.has(p.modelId)) return p
+                const migrated = MODEL_ID_MIGRATION[p.modelId]
+                const nextId = (migrated && availableIds.has(migrated)) ? migrated : firstId
+                return { ...p, modelId: nextId }
+              })
             }))
           }
         }).catch(() => {})
