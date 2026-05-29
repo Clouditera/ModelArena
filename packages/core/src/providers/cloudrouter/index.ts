@@ -2,7 +2,7 @@ import type { Provider } from '../provider'
 import type { Message, ModelInfo, StreamChunk } from '../../types/index'
 import { RelayProvider } from '../relay/index'
 
-const BASE_URL = 'https://console.cloudrouter.online'
+const BASE_URL = 'https://console.cloudrouter.online/v1'
 
 export const CLOUDROUTER_MODELS: ModelInfo[] = []
 
