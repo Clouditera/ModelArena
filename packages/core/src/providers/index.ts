@@ -252,8 +252,11 @@ export async function listAvailableModelsAsync(settings: AppSettings, includeWeb
     if (hasAnyCrKey) configuredDirect.add('cloudrouter')
   }
 
-  // 并行拉取 CR 模型列表（仅 direct 模式）
+  // 并行拉取 CR 模型列表（direct 模式：各厂商 CR key；relay+CR 模式：统一 key 或按厂商 key）
   const crModels: ModelInfo[] = []
+  // 在 relay+CR 模式下，哪些 provider 的流量实际走 CloudRouter（用于静态模型 ID 校验）
+  const crBackedProviders = new Set<string>()
+
   if (mode === 'direct') {
     const vendors: CloudRouterVendor[] = ['gpt', 'claude', 'gemini', 'glm', 'kimi', 'deepseek', 'minimax']
     await Promise.allSettled(
@@ -265,12 +268,49 @@ export async function listAvailableModelsAsync(settings: AppSettings, includeWeb
         crModels.push(...models)
       })
     )
+  } else if (mode === 'relay') {
+    if (settings.relayKeyMode === 'per-vendor') {
+      const baseUrl = settings.relayBaseUrl
+      const isCrUrl = !!baseUrl && baseUrl.includes('cloudrouter')
+      const provToCrVendor: Partial<Record<ProviderName, CloudRouterVendor>> = {
+        openai: 'gpt', anthropic: 'claude', gemini: 'gemini',
+        zhipu: 'glm', moonshot: 'kimi', deepseek: 'deepseek', minimax: 'minimax',
+      }
+      const relayVendors: ProviderName[] = ['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'minimax']
+      await Promise.allSettled(relayVendors.map(async vendor => {
+        const crVendor = provToCrVendor[vendor]
+        const key = settings.relayVendorKeys?.[vendor]
+          ?? (crVendor ? settings.cloudRouterKeys?.[crVendor] : undefined)
+        if (!key) return
+        const isCrKey = key.startsWith('cr-')
+        if (!isCrKey && !isCrUrl) return
+        crBackedProviders.add(vendor)
+        const tempProvider = new CloudRouterProvider(key)
+        const models = await tempProvider.listModelsAsync()
+        crModels.push(...models)
+      }))
+    } else if (settings.relayApiKey) {
+      const baseUrl = settings.relayBaseUrl
+      const isCrKey = settings.relayApiKey.startsWith('cr-')
+      const isCrUrl = !!baseUrl && baseUrl.includes('cloudrouter')
+      if (isCrKey || isCrUrl) {
+        ;['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'qwen', 'minimax', 'cloudrouter']
+          .forEach(p => crBackedProviders.add(p))
+        const tempProvider = new CloudRouterProvider(settings.relayApiKey)
+        const models = await tempProvider.listModelsAsync()
+        crModels.push(...models)
+      }
+    }
   }
 
-  const staticModels = STATIC_API_MODELS.map(m => ({
-    ...m,
-    available: configuredDirect.has(m.provider),
-  }))
+  // 若拿到 CR 真实模型列表，静态模型中走 CR 的 provider 只有 ID 匹配才可用
+  const crIds = crModels.length > 0 ? new Set(crModels.map(m => m.id)) : null
+
+  const staticModels = STATIC_API_MODELS.map(m => {
+    const base = configuredDirect.has(m.provider)
+    const available = base && (crIds === null || !crBackedProviders.has(m.provider) || crIds.has(m.id))
+    return { ...m, available }
+  })
 
   const directIds = new Set(staticModels.filter(m => m.available).map(m => m.id))
   const crAvailable = crModels
