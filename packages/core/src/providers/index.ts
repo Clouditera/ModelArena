@@ -223,7 +223,8 @@ export async function listAvailableModelsAsync(settings: AppSettings, includeWeb
           ?? (crVendor ? settings.cloudRouterKeys?.[crVendor] : undefined)
         if (key) configuredDirect.add(provName!)
       }
-    } else if (settings.relayBaseUrl && settings.relayApiKey) {
+    } else if (settings.relayApiKey) {
+      // 统一 Key 模式：只要有 key，所有模型视为可用
       ;['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'qwen', 'minimax', 'cloudrouter'].forEach(p => configuredDirect.add(p))
     }
   } else {
@@ -334,7 +335,21 @@ export function listAvailableModels(settings: AppSettings, includeWebModels = fa
   const configuredDirect = new Set<string>()
 
   if (mode === 'relay') {
-    if (settings.relayBaseUrl && settings.relayApiKey) {
+    if (settings.relayKeyMode === 'per-vendor') {
+      // 按厂商独立 Key：只有配置了 key 的厂商才可用
+      const providerToCrVendor: Partial<Record<ProviderName, CloudRouterVendor>> = {
+        openai: 'gpt', anthropic: 'claude', gemini: 'gemini',
+        zhipu: 'glm', moonshot: 'kimi', deepseek: 'deepseek', minimax: 'minimax',
+      }
+      const relayVendors: ProviderName[] = ['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'qwen', 'minimax']
+      for (const vendor of relayVendors) {
+        const crVendor = providerToCrVendor[vendor]
+        const key = settings.relayVendorKeys?.[vendor]
+          ?? (crVendor ? cloudRouterKeys?.[crVendor] : undefined)
+        if (key) configuredDirect.add(vendor)
+      }
+    } else if (settings.relayApiKey) {
+      // 统一 Key：所有模型视为可用
       ;['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'qwen', 'minimax', 'cloudrouter'].forEach(p => configuredDirect.add(p))
     }
   } else {

@@ -294,10 +294,17 @@ export const useArenaStore = create<ArenaState>()(
 
           const resolved = resolveProvider(pane.modelId, registry, settings)
           if (!resolved) {
-            const hasAnyKey = registry.size > (registry.has('web') ? 1 : 0)
-            const errMsg = hasAnyKey
-              ? `模型 ${pane.modelId} 无可用 Provider，请检查 Key 是否匹配该模型`
-              : '未配置此模型的 API Key，请在设置页添加'
+            let errMsg: string
+            if (settings.keyMode === 'relay' && settings.relayKeyMode !== 'per-vendor') {
+              // 统一 Key 模式：key 有了但路由失败，说明配置有问题
+              errMsg = `模型 ${pane.modelId} 路由失败，请检查 Base URL 和 API Key 配置`
+            } else if (settings.keyMode === 'relay') {
+              // 按厂商独立 Key 模式
+              errMsg = `该模型所属厂商未配置 Key，请前往设置页添加对应厂商的 API Key`
+            } else {
+              // 厂商直连模式
+              errMsg = `该模型所属厂商未配置 Key，请前往设置页添加对应厂商的 API Key`
+            }
             set(s => ({ panes: s.panes.map(p => p.id === pane.id ? { ...p, status: 'error' as const, streamingText: undefined, error: errMsg } : p) }))
             return
           }
