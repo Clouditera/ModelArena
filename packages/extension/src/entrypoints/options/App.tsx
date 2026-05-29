@@ -1,11 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useArenaStore } from '@model-arena/core'
-import type { ProviderName, CloudRouterVendor, RelayStationConfig } from '@model-arena/core'
+import type { ProviderName, RelayStationConfig } from '@model-arena/core'
 import { initChromeStorage, saveToChromeStorage } from '../../chromeStorage'
 import icon24 from '../../../public/icons/icon-24.svg'
 import iconAdd from '../../../public/icons/添加.svg'
 
 const MAX_STATIONS = 3
+
+const RELAY_MODEL_TREE: { vendor: string; label: string; color: string; models: string[] }[] = [
+  { vendor: 'openai',    label: 'OpenAI',   color: '#0f1626', models: ['gpt-5.2','gpt-5.3-codex','gpt-5.3-codex-spark','gpt-5.4','gpt-5.4-mini','gpt-5.5'] },
+  { vendor: 'gemini',   label: 'Gemini',   color: '#1a73e8', models: ['gemini-2.5-flash','gemini-2.5-flash-thinking','gemini-2.5-pro','gemini-3-flash-preview','gemini-3-pro-preview','gemini-3.1-pro-preview'] },
+  { vendor: 'claude',   label: 'Claude',   color: '#c85c1a', models: ['claude-haiku-4-5-20251001','claude-opus-4-6','claude-opus-4-7','claude-sonnet-4-6'] },
+  { vendor: 'deepseek', label: 'DeepSeek', color: '#2b5ce6', models: ['deepseek-v3.2','deepseek-v4-flash','deepseek-v4-pro'] },
+  { vendor: 'glm',      label: 'GLM',      color: '#0062cc', models: ['glm-5','glm-5-turbo','glm-5.1'] },
+  { vendor: 'kimi',     label: 'Kimi',     color: '#7c3aed', models: ['kimi-k2.5','kimi-k2.6'] },
+  { vendor: 'minimax',  label: 'MiniMax',  color: '#059669', models: ['minimax-m2.5','minimax-m2.7'] },
+]
 
 const PROVIDERS: { key: ProviderName; label: string; placeholder: string; docsUrl: string }[] = [
   { key: 'openai',    label: 'OpenAI (GPT)',     placeholder: 'sk-...',     docsUrl: 'https://platform.openai.com/api-keys' },
@@ -16,16 +26,6 @@ const PROVIDERS: { key: ProviderName; label: string; placeholder: string; docsUr
   { key: 'qwen',      label: '阿里千问 (Qwen)',   placeholder: 'sk-...',     docsUrl: 'https://bailian.console.aliyun.com/' },
   { key: 'zhipu',     label: '智谱 GLM',          placeholder: '...',        docsUrl: 'https://open.bigmodel.cn/usercenter/apikeys' },
   { key: 'minimax',   label: 'MiniMax',           placeholder: 'eyJ...',     docsUrl: 'https://platform.minimaxi.com/user-center/basic-information/interface-key' },
-]
-
-const RELAY_MODEL_TREE: { vendor: string; label: string; color: string; models: string[] }[] = [
-  { vendor: 'openai',    label: 'OpenAI',   color: '#0f1626', models: ['gpt-5.2','gpt-5.3-codex','gpt-5.3-codex-spark','gpt-5.4','gpt-5.4-mini','gpt-5.5'] },
-  { vendor: 'gemini',   label: 'Gemini',   color: '#1a73e8', models: ['gemini-2.5-flash','gemini-2.5-flash-thinking','gemini-2.5-pro','gemini-3-flash-preview','gemini-3-pro-preview','gemini-3.1-pro-preview'] },
-  { vendor: 'claude',   label: 'Claude',   color: '#c85c1a', models: ['claude-haiku-4-5-20251001','claude-opus-4-6','claude-opus-4-7','claude-sonnet-4-6'] },
-  { vendor: 'deepseek', label: 'DeepSeek', color: '#2b5ce6', models: ['deepseek-v3.2','deepseek-v4-flash','deepseek-v4-pro'] },
-  { vendor: 'glm',      label: 'GLM',      color: '#0062cc', models: ['glm-5','glm-5-turbo','glm-5.1'] },
-  { vendor: 'kimi',     label: 'Kimi',     color: '#7c3aed', models: ['kimi-k2.5','kimi-k2.6'] },
-  { vendor: 'minimax',  label: 'MiniMax',  color: '#059669', models: ['minimax-m2.5','minimax-m2.7'] },
 ]
 
 function ModelTreePicker({
@@ -119,9 +119,6 @@ function ModelTreePicker({
 export default function OptionsApp() {
   const { settings, updateSettings, refreshModels } = useArenaStore()
 
-  const [mode, setMode] = useState<'direct' | 'relay'>(settings.keyMode ?? 'direct')
-  const [keys, setKeys] = useState<Partial<Record<ProviderName, string>>>({})
-  const [crKeys, setCrKeys] = useState<Partial<Record<CloudRouterVendor, string>>>({})
   const [stations, setStations] = useState<RelayStationConfig[]>([{}])
   const [relayVendorKeys, setRelayVendorKeys] = useState<Partial<Record<ProviderName, string>>>({})
   const [pickerIdx, setPickerIdx] = useState<number | null>(null)
@@ -133,28 +130,12 @@ export default function OptionsApp() {
 
   useEffect(() => {
     const hasRealSettings = !!(
-      Object.keys(settings.apiKeys ?? {}).length ||
-      Object.values(settings.cloudRouterKeys ?? {}).some(k => !!k) ||
       settings.relayBaseUrl ||
       settings.relayApiKey ||
       Object.values(settings.relayVendorKeys ?? {}).some(k => !!k)
     )
     if (initialized.current && !hasRealSettings) return
     initialized.current = true
-
-    setMode(settings.keyMode ?? 'direct')
-
-    const masked: Partial<Record<ProviderName, string>> = {}
-    for (const [k, v] of Object.entries(settings.apiKeys ?? {})) {
-      masked[k as ProviderName] = v ? '••••••••' + v.slice(-4) : ''
-    }
-    setKeys(masked)
-
-    const maskedCr: Partial<Record<CloudRouterVendor, string>> = {}
-    for (const [k, v] of Object.entries(settings.cloudRouterKeys ?? {})) {
-      maskedCr[k as CloudRouterVendor] = v ? '••••••••' + v.slice(-4) : ''
-    }
-    setCrKeys(maskedCr)
 
     const savedStations = settings.relayStations
     if (savedStations && savedStations.length > 0) {
@@ -195,19 +176,6 @@ export default function OptionsApp() {
   const handleSave = async () => {
     const currentSettings = useArenaStore.getState().settings
 
-    const newApiKeys = { ...currentSettings.apiKeys }
-    for (const [k, v] of Object.entries(keys)) {
-      if (v && !v.startsWith('••••')) newApiKeys[k as ProviderName] = v.trim()
-      else if (!v) delete newApiKeys[k as ProviderName]
-    }
-
-    const newCrKeys: Partial<Record<CloudRouterVendor, string>> = { ...currentSettings.cloudRouterKeys }
-    for (const [k, v] of Object.entries(crKeys)) {
-      const vendor = k as CloudRouterVendor
-      if (v && !v.startsWith('••••')) newCrKeys[vendor] = v.trim()
-      else if (!v) delete newCrKeys[vendor]
-    }
-
     const newRelayVendorKeys: Partial<Record<ProviderName, string>> = { ...currentSettings.relayVendorKeys }
     for (const [k, v] of Object.entries(relayVendorKeys)) {
       const prov = k as ProviderName
@@ -227,14 +195,12 @@ export default function OptionsApp() {
 
     const newSettings = {
       ...currentSettings,
-      apiKeys: newApiKeys,
-      cloudRouterKeys: newCrKeys,
       relayBaseUrl: primary.baseUrl,
       relayApiKey: primary.apiKey,
       relayDefaultModels: primary.defaultModels,
       relayKeyMode: Object.values(newRelayVendorKeys).some(v => !!v) ? 'per-vendor' as const : 'single' as const,
       relayVendorKeys: newRelayVendorKeys,
-      keyMode: mode,
+      keyMode: 'relay' as const,
       relayStations: savedStations,
     }
     updateSettings(newSettings)
@@ -278,178 +244,124 @@ export default function OptionsApp() {
             </button>
           </div>
 
-          {/* 模式切换 */}
-          <div style={{ display: 'flex', alignItems: 'center', marginBottom: 24 }}>
-            <div style={{
-              display: 'inline-flex', gap: 5, padding: 4,
-              border: '1px solid var(--line-2)', borderRadius: 11,
-              background: '#f5f6fa',
-            }}>
-              <button onClick={() => setMode('direct')} className="mode-btn" style={{
-                padding: '7px 20px', borderRadius: 7, fontSize: 13, fontWeight: 600,
-                border: mode === 'direct' ? '1px solid #2f5bff' : '1px solid transparent',
-                background: mode === 'direct' ? 'rgba(47,91,255,.10)' : 'transparent',
-                color: mode === 'direct' ? '#2f5bff' : 'var(--muted)',
-                cursor: mode === 'direct' ? 'default' : 'pointer', transition: 'all .15s',
-              }}>厂商直连</button>
-              <button onClick={() => setMode('relay')} className="mode-btn" style={{
-                padding: '7px 20px', borderRadius: 7, fontSize: 13, fontWeight: 600,
-                border: mode === 'relay' ? '1px solid #2f5bff' : '1px solid transparent',
-                background: mode === 'relay' ? 'rgba(47,91,255,.10)' : 'transparent',
-                color: mode === 'relay' ? '#2f5bff' : 'var(--muted)',
-                cursor: mode === 'relay' ? 'default' : 'pointer', transition: 'all .15s',
-              }}>三方中转</button>
-            </div>
-          </div>
+          <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
 
-          {/* 内容区 */}
-          {mode === 'direct' ? (
-            <Column title="各厂商直连 API Key" accent="#0f1626" desc="直接调用各厂商 API，延迟最低。">
-              {PROVIDERS.map(p => (
-                <KeyInput key={p.key} label={p.label} placeholder={p.placeholder}
-                  value={keys[p.key] ?? ''} onChange={v => setKeys(prev => ({ ...prev, [p.key]: v }))}
-                  docsUrl={p.docsUrl} docsLabel="获取 Key" />
-              ))}
-            </Column>
-          ) : (
-            <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
-
-              {/* ── 左列：统一 Key ── */}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <span style={{ width: 3, height: 16, borderRadius: 2, background: '#0891b2', flexShrink: 0 }} />
-                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>统一 Key</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {addLimitHint && (
-                      <span style={{ fontSize: 11, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, padding: '2px 8px' }}>
-                        目前只支持 {MAX_STATIONS} 个中转站
-                      </span>
-                    )}
-                    <button onClick={addStation} title="添加中转站" style={{
-                      border: 'none', background: 'transparent', cursor: 'pointer', padding: 2,
-                      display: 'flex', alignItems: 'center',
-                      opacity: stations.length >= MAX_STATIONS ? 0.35 : 1,
-                    }}>
-                      <img src={iconAdd} alt="添加" style={{ width: 18, height: 18 }} />
-                    </button>
-                  </div>
+            {/* ── 左列：统一 Key ── */}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <span style={{ width: 3, height: 16, borderRadius: 2, background: '#0891b2', flexShrink: 0 }} />
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>统一 Key</span>
                 </div>
-                <p style={{ margin: '0 0 12px', fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>一个 Key 路由所有模型，适合大多数中转站。</p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {addLimitHint && (
+                    <span style={{ fontSize: 11, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, padding: '2px 8px' }}>
+                      目前只支持 {MAX_STATIONS} 个中转站
+                    </span>
+                  )}
+                  <button onClick={addStation} title="添加中转站" style={{
+                    border: 'none', background: 'transparent', cursor: 'pointer', padding: 2,
+                    display: 'flex', alignItems: 'center',
+                    opacity: stations.length >= MAX_STATIONS ? 0.35 : 1,
+                  }}>
+                    <img src={iconAdd} alt="添加" style={{ width: 18, height: 18 }} />
+                  </button>
+                </div>
+              </div>
+              <p style={{ margin: '0 0 12px', fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>一个 Key 路由所有模型，适合大多数中转站。</p>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {stations.map((station, idx) => (
-                    <div key={idx} style={{ ...sectionStyle, position: 'relative' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: 11.5, fontWeight: 700, color: '#0891b2' }}>中转站 {idx + 1}</span>
-                        {stations.length > 1 && (
-                          <button onClick={() => removeStation(idx)} title="删除此中转站" style={{
-                            border: 'none', background: 'transparent', color: 'var(--muted-2)',
-                            cursor: 'pointer', fontSize: 13, padding: '0 2px', lineHeight: 1,
-                          }}>✕</button>
-                        )}
-                      </div>
-
-                      <div>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL</div>
-                        <input type="text" value={station.baseUrl ?? ''} onChange={e => updateStation(idx, { baseUrl: e.target.value })}
-                          placeholder="https://api.apiyi.com/v1"
-                          style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 9, border: '1px solid rgba(8,145,178,.35)', background: 'rgba(236,254,255,.3)', fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)', outline: 'none' }}
-                        />
-                      </div>
-
-                      <KeyInput label="API Key" placeholder="sk-..." value={station.apiKey ?? ''}
-                        onChange={v => updateStation(idx, { apiKey: v })} docsUrl="https://api.apiyi.com/" docsLabel="获取" />
-
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)' }}>默认模型</div>
-                          <button onClick={() => setPickerIdx(idx)} style={{
-                            padding: '4px 12px', borderRadius: 7, fontSize: 12,
-                            border: '1px solid rgba(8,145,178,.35)', background: 'rgba(236,254,255,.4)',
-                            color: '#0891b2', cursor: 'pointer', fontWeight: 600,
-                          }}>选择模型 →</button>
-                        </div>
-                        {!station.defaultModels?.length ? (
-                          <div style={{ fontSize: 11.5, color: 'var(--muted)', fontStyle: 'italic' }}>未选择，将使用系统默认模型列表</div>
-                        ) : (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                            {station.defaultModels.map(m => {
-                              const group = RELAY_MODEL_TREE.find(g => g.models.includes(m))
-                              return (
-                                <span key={m} style={{
-                                  display: 'inline-flex', alignItems: 'center', gap: 4,
-                                  padding: '3px 8px', borderRadius: 6,
-                                  background: group ? group.color + '18' : '#f1f5f9',
-                                  border: `1px solid ${group ? group.color + '40' : 'var(--line-2)'}`,
-                                  fontSize: 11, fontFamily: 'var(--font-mono)',
-                                  color: group?.color ?? 'var(--ink)',
-                                }}>
-                                  {m}
-                                  <button onClick={() => updateStation(idx, { defaultModels: station.defaultModels!.filter(x => x !== m) })}
-                                    style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 11, opacity: .7 }}>✕</button>
-                                </span>
-                              )
-                            })}
-                          </div>
-                        )}
-                      </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {stations.map((station, idx) => (
+                  <div key={idx} style={{ ...sectionStyle, position: 'relative' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, color: '#0891b2' }}>中转站 {idx + 1}</span>
+                      {stations.length > 1 && (
+                        <button onClick={() => removeStation(idx)} title="删除此中转站" style={{
+                          border: 'none', background: 'transparent', color: 'var(--muted-2)',
+                          cursor: 'pointer', fontSize: 13, padding: '0 2px', lineHeight: 1,
+                        }}>✕</button>
+                      )}
                     </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* 分隔线 */}
-              <div style={{ flex: '0 0 1px', alignSelf: 'stretch', background: 'var(--line-2)', marginTop: 4 }} />
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL</div>
+                      <input type="text" value={station.baseUrl ?? ''} onChange={e => updateStation(idx, { baseUrl: e.target.value })}
+                        placeholder="https://api.apiyi.com/v1"
+                        style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 9, border: '1px solid rgba(8,145,178,.35)', background: 'rgba(236,254,255,.3)', fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)', outline: 'none' }}
+                      />
+                    </div>
 
-              {/* ── 右列：按厂商独立 Key ── */}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 5 }}>
-                  <span style={{ width: 3, height: 16, borderRadius: 2, background: '#6366f1', flexShrink: 0 }} />
-                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>按厂商独立 Key</span>
-                </div>
-                <p style={{ margin: '0 0 12px', fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>每个厂商使用单独的 Key，优先级高于统一 Key。配置了哪个厂商的 Key，该厂商模型即可用。</p>
-                <div style={sectionStyle}>
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL（共用）</div>
-                    <input type="text" value={stations[0]?.baseUrl ?? ''} onChange={e => updateStation(0, { baseUrl: e.target.value })}
-                      placeholder="https://api.apiyi.com/v1"
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 9, border: '1px solid rgba(99,102,241,.3)', background: 'rgba(238,242,255,.3)', fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)', outline: 'none' }}
-                    />
+                    <KeyInput label="API Key" placeholder="sk-..." value={station.apiKey ?? ''}
+                      onChange={v => updateStation(idx, { apiKey: v })} docsUrl="https://api.apiyi.com/" docsLabel="获取" />
+
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)' }}>默认模型</div>
+                        <button onClick={() => setPickerIdx(idx)} style={{
+                          padding: '4px 12px', borderRadius: 7, fontSize: 12,
+                          border: '1px solid rgba(8,145,178,.35)', background: 'rgba(236,254,255,.4)',
+                          color: '#0891b2', cursor: 'pointer', fontWeight: 600,
+                        }}>选择模型 →</button>
+                      </div>
+                      {!station.defaultModels?.length ? (
+                        <div style={{ fontSize: 11.5, color: 'var(--muted)', fontStyle: 'italic' }}>未选择，将作为兜底站点处理未匹配模型</div>
+                      ) : (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          {station.defaultModels.map(m => {
+                            const group = RELAY_MODEL_TREE.find(g => g.models.includes(m))
+                            return (
+                              <span key={m} style={{
+                                display: 'inline-flex', alignItems: 'center', gap: 4,
+                                padding: '3px 8px', borderRadius: 6,
+                                background: group ? group.color + '18' : '#f1f5f9',
+                                border: `1px solid ${group ? group.color + '40' : 'var(--line-2)'}`,
+                                fontSize: 11, fontFamily: 'var(--font-mono)',
+                                color: group?.color ?? 'var(--ink)',
+                              }}>
+                                {m}
+                                <button onClick={() => updateStation(idx, { defaultModels: station.defaultModels!.filter(x => x !== m) })}
+                                  style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 11, opacity: .7 }}>✕</button>
+                              </span>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  {PROVIDERS.map(p => (
-                    <KeyInput key={p.key} label={p.label} placeholder={p.placeholder}
-                      value={relayVendorKeys[p.key] ?? ''} onChange={v => setRelayVendorKeys(prev => ({ ...prev, [p.key]: v }))}
-                      docsUrl={p.docsUrl} docsLabel="获取 Key" />
-                  ))}
-                </div>
+                ))}
               </div>
-
             </div>
-          )}
+
+            {/* 分隔线 */}
+            <div style={{ flex: '0 0 1px', alignSelf: 'stretch', background: 'var(--line-2)', marginTop: 4 }} />
+
+            {/* ── 右列：按厂商独立 Key ── */}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 5 }}>
+                <span style={{ width: 3, height: 16, borderRadius: 2, background: '#6366f1', flexShrink: 0 }} />
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>按厂商独立 Key</span>
+              </div>
+              <p style={{ margin: '0 0 12px', fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>每个厂商使用单独的 Key，优先级高于统一 Key。配置了哪个厂商的 Key，该厂商模型即可用。</p>
+              <div style={sectionStyle}>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL（共用）</div>
+                  <input type="text" value={stations[0]?.baseUrl ?? ''} onChange={e => updateStation(0, { baseUrl: e.target.value })}
+                    placeholder="https://api.apiyi.com/v1"
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 9, border: '1px solid rgba(99,102,241,.3)', background: 'rgba(238,242,255,.3)', fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)', outline: 'none' }}
+                  />
+                </div>
+                {PROVIDERS.map(p => (
+                  <KeyInput key={p.key} label={p.label} placeholder={p.placeholder}
+                    value={relayVendorKeys[p.key] ?? ''} onChange={v => setRelayVendorKeys(prev => ({ ...prev, [p.key]: v }))}
+                    docsUrl={p.docsUrl} docsLabel="获取 Key" />
+                ))}
+              </div>
+            </div>
+
+          </div>
         </div>
       </div>
     </>
-  )
-}
-
-function Column({ title, badge, accent = 'var(--ink)', desc, hint, children }: {
-  title: string; badge?: string; accent?: string; desc?: React.ReactNode; hint?: string; children: React.ReactNode
-}) {
-  return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 5 }}>
-        <span style={{ width: 3, height: 16, borderRadius: 2, background: accent, flexShrink: 0 }} />
-        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>{title}</h2>
-        {badge && <span style={{ padding: '2px 7px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, background: '#ede9fe', color: '#5b21b6' }}>{badge}</span>}
-      </div>
-      {desc && <p style={{ margin: '0 0 14px', fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>{desc}</p>}
-      <div style={{ background: '#fff', border: '1px solid var(--line-2)', borderRadius: 14, padding: '16px 14px', boxShadow: 'var(--shadow-soft)', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {children}
-        {hint && <div style={{ marginTop: 2, padding: '6px 10px', borderRadius: 8, background: 'var(--accent-soft)', fontSize: 11, color: 'var(--accent-ink)' }}>{hint}</div>}
-      </div>
-    </div>
   )
 }
 
