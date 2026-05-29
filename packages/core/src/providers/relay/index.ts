@@ -20,9 +20,13 @@ export class RelayProvider implements Provider {
       signal,
     })
     if (!res.ok) throw new Error(`Relay ${res.status}: ${await res.text()}`)
-    const data = await res.json()
+    const text = await res.text()
+    let data: Record<string, unknown>
+    try { data = JSON.parse(text) } catch {
+      throw new Error(`中转站返回了非 JSON 响应：${text.slice(0, 200)}`)
+    }
     if (data.error) throw new Error(JSON.stringify(data.error))
-    return data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? ''
+    return data.choices?.[0]?.message?.content as string ?? data.choices?.[0]?.text as string ?? ''
   }
 
   async chatStream(model: string, messages: Message[], onChunk: (c: StreamChunk) => void, signal?: AbortSignal): Promise<void> {
@@ -82,7 +86,7 @@ export class RelayProvider implements Provider {
           hasContent = true
         }
       } catch (e) {
-        if ((e as Error).message?.startsWith('{')) throw e
+        if (!(e instanceof SyntaxError)) throw e
       }
     }
 
