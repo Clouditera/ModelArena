@@ -326,7 +326,10 @@ export const useArenaStore = create<ArenaState>()(
                     return
                   }
                   if (!accumulated) {
-                    set(s => ({ panes: s.panes.map(p => p.id === pane.id ? { ...p, status: 'error' as const, streamingText: undefined, error: `模型 ${pane.modelId} 未返回任何内容，CloudRouter 当前分组可能不支持该模型，请尝试换用其他模型` } : p) }))
+                    const emptyErr = settings.keyMode === 'relay'
+                      ? `模型 ${pane.modelId} 未返回任何内容，请检查中转站是否支持该模型`
+                      : `模型 ${pane.modelId} 未返回任何内容，CloudRouter 当前分组可能不支持该模型，请尝试换用其他模型`
+                    set(s => ({ panes: s.panes.map(p => p.id === pane.id ? { ...p, status: 'error' as const, streamingText: undefined, error: emptyErr } : p) }))
                     return
                   }
                   set(s => ({

@@ -34,14 +34,17 @@ export class RelayProvider implements Provider {
     })
     if (!res.ok) throw new Error(`Relay ${res.status}: ${await res.text()}`)
 
+    // 读取完整响应体，兼容 SSE 流式和非流式 JSON 两种返回格式
     const reader = res.body!.getReader()
     const decoder = new TextDecoder()
     let buf = ''
+    let hasContent = false
 
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
       buf += decoder.decode(value, { stream: true })
+
       const lines = buf.split('\n'); buf = lines.pop() ?? ''
       for (const line of lines) {
         let dataStr: string | null = null
@@ -57,9 +60,33 @@ export class RelayProvider implements Provider {
           ?? (choice?.delta?.reasoning_content as string | null | undefined)
           ?? choice?.text
           ?? ''
-        if (delta) onChunk({ modelId: model, delta, done: false })
+        if (delta) {
+          onChunk({ modelId: model, delta, done: false })
+          hasContent = true
+        }
       }
     }
+
+    // 若整个流没有解析到任何 SSE delta，尝试将剩余 buf 当作普通 JSON 解析
+    // 部分中转站对某些模型直接返回非流式 JSON（即使请求了 stream:true）
+    if (!hasContent && buf.trim()) {
+      try {
+        const json = JSON.parse(buf.trim())
+        if (json.error) throw new Error(JSON.stringify(json.error))
+        const content =
+          json.choices?.[0]?.message?.content ??
+          json.choices?.[0]?.text ??
+          ''
+        if (content) {
+          onChunk({ modelId: model, delta: content, done: false })
+          hasContent = true
+        }
+      } catch (e) {
+        // 不是 JSON，忽略，让 store 层处理空内容
+        if ((e as Error).message?.startsWith('{')) throw e
+      }
+    }
+
     onChunk({ modelId: model, delta: '', done: true })
   }
 }
