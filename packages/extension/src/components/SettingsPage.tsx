@@ -35,6 +35,7 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
   const [relayApiKey, setRelayApiKey] = useState('')
   const [relayKeyMode, setRelayKeyMode] = useState<'single' | 'per-vendor'>(settings.relayKeyMode ?? 'single')
   const [relayVendorKeys, setRelayVendorKeys] = useState<Partial<Record<ProviderName, string>>>({})
+  const [relayDefaultModels, setRelayDefaultModels] = useState<string[]>(settings.relayDefaultModels ?? [])
   const [saved, setSaved] = useState(false)
   const initialized = useRef(false)
 
@@ -66,6 +67,7 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
 
     setRelayBaseUrl(settings.relayBaseUrl ?? '')
     setRelayApiKey(settings.relayApiKey ? '••••••••' + settings.relayApiKey.slice(-4) : '')
+    setRelayDefaultModels(settings.relayDefaultModels ?? [])
 
     const maskedVendor: Partial<Record<ProviderName, string>> = {}
     for (const [k, v] of Object.entries(settings.relayVendorKeys ?? {})) {
@@ -111,6 +113,7 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
       relayKeyMode: Object.values(newRelayVendorKeys).some(v => !!v) ? 'per-vendor' : 'single',
       relayVendorKeys: newRelayVendorKeys,
       keyMode: mode,
+      relayDefaultModels,
     }
     updateSettings(newSettings)
     await saveToChromeStorage(newSettings)
@@ -213,6 +216,7 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
               relayBaseUrl={relayBaseUrl} setRelayBaseUrl={setRelayBaseUrl}
               relayApiKey={relayApiKey} setRelayApiKey={setRelayApiKey}
               relayVendorKeys={relayVendorKeys} setRelayVendorKeys={setRelayVendorKeys}
+              relayDefaultModels={relayDefaultModels} setRelayDefaultModels={setRelayDefaultModels}
             />
           )}
         </div>
@@ -252,10 +256,139 @@ function DirectPanel({
 
 /* ── 三方中转面板 ──────────────────────────────────────────── */
 
+/* 模型树数据 */
+const RELAY_MODEL_TREE: { vendor: string; label: string; color: string; models: string[] }[] = [
+  { vendor: 'openai',    label: 'OpenAI',   color: '#0f1626', models: ['gpt-5.2','gpt-5.3-codex','gpt-5.3-codex-spark','gpt-5.4','gpt-5.4-mini','gpt-5.5'] },
+  { vendor: 'gemini',   label: 'Gemini',   color: '#1a73e8', models: ['gemini-2.5-flash','gemini-2.5-flash-thinking','gemini-2.5-pro','gemini-3-flash-preview','gemini-3-pro-preview','gemini-3.1-pro-preview'] },
+  { vendor: 'claude',   label: 'Claude',   color: '#c85c1a', models: ['claude-haiku-4-5-20251001','claude-opus-4-6','claude-opus-4-7','claude-sonnet-4-6'] },
+  { vendor: 'deepseek', label: 'DeepSeek', color: '#2b5ce6', models: ['deepseek-v3.2','deepseek-v4-flash','deepseek-v4-pro'] },
+  { vendor: 'glm',      label: 'GLM',      color: '#0062cc', models: ['glm-5','glm-5-turbo','glm-5.1'] },
+  { vendor: 'kimi',     label: 'Kimi',     color: '#7c3aed', models: ['kimi-k2.5','kimi-k2.6'] },
+  { vendor: 'minimax',  label: 'MiniMax',  color: '#059669', models: ['minimax-m2.5','minimax-m2.7'] },
+]
+
+/* 模型树选择弹窗 */
+function ModelTreePicker({
+  selected,
+  onConfirm,
+  onClose,
+}: {
+  selected: string[]
+  onConfirm: (models: string[]) => void
+  onClose: () => void
+}) {
+  const [draft, setDraft] = useState<string[]>(selected)
+  const [expanded, setExpanded] = useState<string[]>(RELAY_MODEL_TREE.map(g => g.vendor))
+
+  const toggle = (modelId: string) => {
+    setDraft(prev =>
+      prev.includes(modelId) ? prev.filter(m => m !== modelId) : [...prev, modelId]
+    )
+  }
+
+  const toggleVendor = (vendor: string) => {
+    setExpanded(prev =>
+      prev.includes(vendor) ? prev.filter(v => v !== vendor) : [...prev, vendor]
+    )
+  }
+
+  return (
+    <div style={{
+      position: 'fixed', inset: 0, zIndex: 9999,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      background: 'rgba(0,0,0,.45)',
+    }} onClick={onClose}>
+      <div style={{
+        background: '#fff', borderRadius: 16, boxShadow: '0 8px 40px rgba(0,0,0,.18)',
+        width: 420, maxHeight: '80vh', display: 'flex', flexDirection: 'column',
+        overflow: 'hidden',
+      }} onClick={e => e.stopPropagation()}>
+        {/* 标题栏 */}
+        <div style={{
+          padding: '16px 18px 14px', borderBottom: '1px solid var(--line)',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0,
+        }}>
+          <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--ink)' }}>选择默认模型</span>
+          <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+            已选 {draft.length} 个
+          </span>
+        </div>
+
+        {/* 树列表 */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '10px 0' }}>
+          {RELAY_MODEL_TREE.map(group => (
+            <div key={group.vendor}>
+              {/* 厂商行 */}
+              <div
+                onClick={() => toggleVendor(group.vendor)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8,
+                  padding: '7px 18px', cursor: 'pointer',
+                  userSelect: 'none',
+                }}
+              >
+                <span style={{
+                  display: 'inline-block', width: 8, height: 8, borderRadius: '50%',
+                  background: group.color, flexShrink: 0,
+                }} />
+                <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--ink)', flex: 1 }}>{group.label}</span>
+                <span style={{ fontSize: 11, color: 'var(--muted)', transform: expanded.includes(group.vendor) ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▶</span>
+              </div>
+
+              {/* 模型列表 */}
+              {expanded.includes(group.vendor) && group.models.map(modelId => {
+                const isSelected = draft.includes(modelId)
+                return (
+                  <div
+                    key={modelId}
+                    onClick={() => toggle(modelId)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 10,
+                      padding: '6px 18px 6px 34px', cursor: 'pointer',
+                      background: isSelected ? 'rgba(47,91,255,.06)' : 'transparent',
+                      transition: 'background .1s',
+                    }}
+                  >
+                    <span style={{
+                      width: 15, height: 15, borderRadius: 4, flexShrink: 0,
+                      border: isSelected ? 'none' : '1.5px solid var(--line-2)',
+                      background: isSelected ? '#2f5bff' : 'transparent',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    }}>
+                      {isSelected && <span style={{ color: '#fff', fontSize: 10, lineHeight: 1 }}>✓</span>}
+                    </span>
+                    <span style={{ fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--ink)' }}>{modelId}</span>
+                  </div>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+
+        {/* 底部按钮 */}
+        <div style={{
+          padding: '12px 18px', borderTop: '1px solid var(--line)',
+          display: 'flex', gap: 10, justifyContent: 'flex-end', flexShrink: 0,
+        }}>
+          <button onClick={onClose} style={{
+            padding: '8px 18px', borderRadius: 9, border: '1px solid var(--line-2)',
+            background: '#fff', color: 'var(--muted)', fontSize: 13, cursor: 'pointer',
+          }}>取消</button>
+          <button onClick={() => { onConfirm(draft); onClose() }} style={{
+            padding: '8px 18px', borderRadius: 9, border: 'none',
+            background: '#2f5bff', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+          }}>确定</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function RelayPanel({
   relayBaseUrl, setRelayBaseUrl,
   relayApiKey, setRelayApiKey,
   relayVendorKeys, setRelayVendorKeys,
+  relayDefaultModels, setRelayDefaultModels,
 }: {
   relayBaseUrl: string
   setRelayBaseUrl: (v: string) => void
@@ -263,7 +396,11 @@ function RelayPanel({
   setRelayApiKey: (v: string) => void
   relayVendorKeys: Partial<Record<ProviderName, string>>
   setRelayVendorKeys: React.Dispatch<React.SetStateAction<Partial<Record<ProviderName, string>>>>
+  relayDefaultModels: string[]
+  setRelayDefaultModels: (v: string[]) => void
 }) {
+  const [showPicker, setShowPicker] = useState(false)
+
   const sectionStyle: React.CSSProperties = {
     background: '#fff', border: '1px solid var(--line-2)', borderRadius: 14,
     padding: '16px 14px', boxShadow: 'var(--shadow-soft)',
@@ -280,91 +417,144 @@ function RelayPanel({
   }
 
   return (
-    <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
+    <>
+      {showPicker && (
+        <ModelTreePicker
+          selected={relayDefaultModels}
+          onConfirm={setRelayDefaultModels}
+          onClose={() => setShowPicker(false)}
+        />
+      )}
 
-      {/* ── 左列：统一 Key ── */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={sectionHeaderStyle}>
-          <span style={{ width: 3, height: 16, borderRadius: 2, background: '#0891b2', flexShrink: 0 }} />
-          <span style={labelStyle}>统一 Key</span>
-        </div>
-        <p style={descStyle}>一个 Key 路由所有模型，适合大多数中转站。</p>
-        <div style={sectionStyle}>
-          {/* Base URL */}
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL</div>
-            <input
-              type="text"
-              value={relayBaseUrl}
-              onChange={e => setRelayBaseUrl(e.target.value)}
-              placeholder="https://api.apiyi.com/v1"
-              style={{
-                width: '100%', boxSizing: 'border-box',
-                padding: '9px 11px', borderRadius: 9,
-                border: '1px solid rgba(8,145,178,.35)',
-                background: 'rgba(236,254,255,.3)',
-                fontFamily: 'var(--font-mono)', fontSize: 12,
-                color: 'var(--ink)', outline: 'none',
-              }}
-            />
+      <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
+
+        {/* ── 左列：统一 Key ── */}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={sectionHeaderStyle}>
+            <span style={{ width: 3, height: 16, borderRadius: 2, background: '#0891b2', flexShrink: 0 }} />
+            <span style={labelStyle}>统一 Key</span>
           </div>
-          {/* API Key */}
-          <KeyInput
-            label="API Key"
-            placeholder="sk-..."
-            value={relayApiKey}
-            onChange={setRelayApiKey}
-            docsUrl="https://api.apiyi.com/"
-            docsLabel="获取"
-          />
-        </div>
-      </div>
-
-      {/* 分隔线 */}
-      <div style={{ flex: '0 0 1px', alignSelf: 'stretch', background: 'var(--line-2)', marginTop: 4 }} />
-
-      {/* ── 右列：按厂商独立 Key ── */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={sectionHeaderStyle}>
-          <span style={{ width: 3, height: 16, borderRadius: 2, background: '#6366f1', flexShrink: 0 }} />
-          <span style={labelStyle}>按厂商独立 Key</span>
-        </div>
-        <p style={descStyle}>每个厂商使用单独的 Key，优先级高于统一 Key。配置了哪个厂商的 Key，该厂商模型即可用。</p>
-        <div style={sectionStyle}>
-          {/* Per-vendor Base URL */}
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL（共用）</div>
-            <input
-              type="text"
-              value={relayBaseUrl}
-              onChange={e => setRelayBaseUrl(e.target.value)}
-              placeholder="https://api.apiyi.com/v1"
-              style={{
-                width: '100%', boxSizing: 'border-box',
-                padding: '9px 11px', borderRadius: 9,
-                border: '1px solid rgba(99,102,241,.3)',
-                background: 'rgba(238,242,255,.3)',
-                fontFamily: 'var(--font-mono)', fontSize: 12,
-                color: 'var(--ink)', outline: 'none',
-              }}
-            />
-          </div>
-          {/* 各厂商 Key */}
-          {PROVIDERS.map(p => (
+          <p style={descStyle}>一个 Key 路由所有模型，适合大多数中转站。</p>
+          <div style={sectionStyle}>
+            {/* Base URL */}
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL</div>
+              <input
+                type="text"
+                value={relayBaseUrl}
+                onChange={e => setRelayBaseUrl(e.target.value)}
+                placeholder="https://api.apiyi.com/v1"
+                style={{
+                  width: '100%', boxSizing: 'border-box',
+                  padding: '9px 11px', borderRadius: 9,
+                  border: '1px solid rgba(8,145,178,.35)',
+                  background: 'rgba(236,254,255,.3)',
+                  fontFamily: 'var(--font-mono)', fontSize: 12,
+                  color: 'var(--ink)', outline: 'none',
+                }}
+              />
+            </div>
+            {/* API Key */}
             <KeyInput
-              key={p.key}
-              label={p.label}
-              placeholder={p.placeholder}
-              value={relayVendorKeys[p.key] ?? ''}
-              onChange={v => setRelayVendorKeys(prev => ({ ...prev, [p.key]: v }))}
-              docsUrl={p.docsUrl}
-              docsLabel="获取 Key"
+              label="API Key"
+              placeholder="sk-..."
+              value={relayApiKey}
+              onChange={setRelayApiKey}
+              docsUrl="https://api.apiyi.com/"
+              docsLabel="获取"
             />
-          ))}
+            {/* 模型选择 */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)' }}>默认模型</div>
+                <button
+                  onClick={() => setShowPicker(true)}
+                  style={{
+                    padding: '4px 12px', borderRadius: 7, fontSize: 12,
+                    border: '1px solid rgba(8,145,178,.35)', background: 'rgba(236,254,255,.4)',
+                    color: '#0891b2', cursor: 'pointer', fontWeight: 600,
+                  }}
+                >
+                  选择模型 →
+                </button>
+              </div>
+              {relayDefaultModels.length === 0 ? (
+                <div style={{ fontSize: 11.5, color: 'var(--muted)', fontStyle: 'italic' }}>
+                  未选择，将使用系统默认模型列表
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {relayDefaultModels.map(m => {
+                    const group = RELAY_MODEL_TREE.find(g => g.models.includes(m))
+                    return (
+                      <span key={m} style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 4,
+                        padding: '3px 8px', borderRadius: 6,
+                        background: group ? group.color + '18' : '#f1f5f9',
+                        border: `1px solid ${group ? group.color + '40' : 'var(--line-2)'}`,
+                        fontSize: 11, fontFamily: 'var(--font-mono)',
+                        color: group?.color ?? 'var(--ink)',
+                      }}>
+                        {m}
+                        <button
+                          onClick={() => setRelayDefaultModels(relayDefaultModels.filter(x => x !== m))}
+                          style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 11, opacity: .7 }}
+                        >✕</button>
+                      </span>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
 
-    </div>
+        {/* 分隔线 */}
+        <div style={{ flex: '0 0 1px', alignSelf: 'stretch', background: 'var(--line-2)', marginTop: 4 }} />
+
+        {/* ── 右列：按厂商独立 Key ── */}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={sectionHeaderStyle}>
+            <span style={{ width: 3, height: 16, borderRadius: 2, background: '#6366f1', flexShrink: 0 }} />
+            <span style={labelStyle}>按厂商独立 Key</span>
+          </div>
+          <p style={descStyle}>每个厂商使用单独的 Key，优先级高于统一 Key。配置了哪个厂商的 Key，该厂商模型即可用。</p>
+          <div style={sectionStyle}>
+            {/* Per-vendor Base URL */}
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL（共用）</div>
+              <input
+                type="text"
+                value={relayBaseUrl}
+                onChange={e => setRelayBaseUrl(e.target.value)}
+                placeholder="https://api.apiyi.com/v1"
+                style={{
+                  width: '100%', boxSizing: 'border-box',
+                  padding: '9px 11px', borderRadius: 9,
+                  border: '1px solid rgba(99,102,241,.3)',
+                  background: 'rgba(238,242,255,.3)',
+                  fontFamily: 'var(--font-mono)', fontSize: 12,
+                  color: 'var(--ink)', outline: 'none',
+                }}
+              />
+            </div>
+            {/* 各厂商 Key */}
+            {PROVIDERS.map(p => (
+              <KeyInput
+                key={p.key}
+                label={p.label}
+                placeholder={p.placeholder}
+                value={relayVendorKeys[p.key] ?? ''}
+                onChange={v => setRelayVendorKeys(prev => ({ ...prev, [p.key]: v }))}
+                docsUrl={p.docsUrl}
+                docsLabel="获取 Key"
+              />
+            ))}
+          </div>
+        </div>
+
+      </div>
+    </>
   )
 }
 

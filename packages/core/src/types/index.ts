@@ -73,4 +73,6 @@ export interface AppSettings {
   relayVendorKeys?: Partial<Record<ProviderName, string>>
   /** 生效模式：厂商直连 or 三方中转（二选一） */
   keyMode?: 'direct' | 'relay'
+  /** 统一 Key 中转模式下，用户手选的默认模型列表（每厂商最多一个） */
+  relayDefaultModels?: string[]
 }
