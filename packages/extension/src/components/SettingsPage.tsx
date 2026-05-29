@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useArenaStore } from '@model-arena/core'
-import type { ProviderName, CloudRouterVendor } from '@model-arena/core'
+import type { ProviderName, CloudRouterVendor, RelayStationConfig } from '@model-arena/core'
 import { saveToChromeStorage } from '../chromeStorage'
 import { IconKey } from './Icons'
+import iconAdd from '../../public/icons/添加.svg'
+
+const MAX_STATIONS = 3
 
 const PROVIDERS: { key: ProviderName; label: string; placeholder: string; docsUrl: string }[] = [
   { key: 'openai',    label: 'OpenAI (GPT)',     placeholder: 'sk-...',     docsUrl: 'https://platform.openai.com/api-keys' },
@@ -31,11 +34,9 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
   const [mode, setMode] = useState<'direct' | 'relay'>(settings.keyMode ?? 'direct')
   const [keys, setKeys] = useState<Partial<Record<ProviderName, string>>>({})
   const [crKeys, setCrKeys] = useState<Partial<Record<CloudRouterVendor, string>>>({})
-  const [relayBaseUrl, setRelayBaseUrl] = useState('')
-  const [relayApiKey, setRelayApiKey] = useState('')
-  const [relayKeyMode, setRelayKeyMode] = useState<'single' | 'per-vendor'>(settings.relayKeyMode ?? 'single')
+  // 统一 Key 中转站列表（最多 MAX_STATIONS 个），每项含 baseUrl / apiKey / defaultModels
+  const [stations, setStations] = useState<RelayStationConfig[]>([{}])
   const [relayVendorKeys, setRelayVendorKeys] = useState<Partial<Record<ProviderName, string>>>({})
-  const [relayDefaultModels, setRelayDefaultModels] = useState<string[]>(settings.relayDefaultModels ?? [])
   const [saved, setSaved] = useState(false)
   const initialized = useRef(false)
 
@@ -51,7 +52,6 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
     initialized.current = true
 
     setMode(settings.keyMode ?? 'direct')
-    setRelayKeyMode(settings.relayKeyMode ?? 'single')
 
     const masked: Partial<Record<ProviderName, string>> = {}
     for (const [k, v] of Object.entries(settings.apiKeys ?? {})) {
@@ -65,9 +65,20 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
     }
     setCrKeys(maskedCr)
 
-    setRelayBaseUrl(settings.relayBaseUrl ?? '')
-    setRelayApiKey(settings.relayApiKey ? '••••••••' + settings.relayApiKey.slice(-4) : '')
-    setRelayDefaultModels(settings.relayDefaultModels ?? [])
+    // 加载中转站（优先从 relayStations，否则从旧字段兼容）
+    const savedStations = settings.relayStations
+    if (savedStations && savedStations.length > 0) {
+      setStations(savedStations.map(s => ({
+        ...s,
+        apiKey: s.apiKey ? '••••••••' + s.apiKey.slice(-4) : '',
+      })))
+    } else {
+      setStations([{
+        baseUrl: settings.relayBaseUrl ?? '',
+        apiKey: settings.relayApiKey ? '••••••••' + settings.relayApiKey.slice(-4) : '',
+        defaultModels: settings.relayDefaultModels ?? [],
+      }])
+    }
 
     const maskedVendor: Partial<Record<ProviderName, string>> = {}
     for (const [k, v] of Object.entries(settings.relayVendorKeys ?? {})) {
@@ -92,10 +103,6 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
       else if (!v) delete newCrKeys[vendor]
     }
 
-    const newRelayKey = relayApiKey && !relayApiKey.startsWith('••••')
-      ? relayApiKey.trim()
-      : (relayApiKey ? currentSettings.relayApiKey : undefined)
-
     const newRelayVendorKeys: Partial<Record<ProviderName, string>> = { ...currentSettings.relayVendorKeys }
     for (const [k, v] of Object.entries(relayVendorKeys)) {
       const prov = k as ProviderName
@@ -103,17 +110,29 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
       else if (!v) delete newRelayVendorKeys[prov]
     }
 
+    // 解密中转站（masked key 保留旧值，新值直接用）
+    const savedStations: RelayStationConfig[] = stations.map((s, idx) => {
+      const prev = currentSettings.relayStations?.[idx]
+      const apiKey = s.apiKey && !s.apiKey.startsWith('••••')
+        ? s.apiKey.trim()
+        : (s.apiKey ? (prev?.apiKey ?? currentSettings.relayApiKey) : undefined)
+      return { baseUrl: s.baseUrl?.trim() || undefined, apiKey, defaultModels: s.defaultModels }
+    })
+
+    // 第一个中转站同步到旧字段（兼容 provider 层）
+    const primary = savedStations[0] ?? {}
+
     const newSettings = {
       ...currentSettings,
       apiKeys: newApiKeys,
       cloudRouterKeys: newCrKeys,
-      relayBaseUrl: relayBaseUrl.trim() || undefined,
-      relayApiKey: newRelayKey,
-      // 有任意厂商独立 key 则为 per-vendor，否则 single
-      relayKeyMode: Object.values(newRelayVendorKeys).some(v => !!v) ? 'per-vendor' : 'single',
+      relayBaseUrl: primary.baseUrl,
+      relayApiKey: primary.apiKey,
+      relayDefaultModels: primary.defaultModels,
+      relayKeyMode: Object.values(newRelayVendorKeys).some(v => !!v) ? 'per-vendor' as const : 'single' as const,
       relayVendorKeys: newRelayVendorKeys,
       keyMode: mode,
-      relayDefaultModels,
+      relayStations: savedStations,
     }
     updateSettings(newSettings)
     await saveToChromeStorage(newSettings)
@@ -213,10 +232,8 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
           <DirectPanel keys={keys} setKeys={setKeys} />
           ) : (
             <RelayPanel
-              relayBaseUrl={relayBaseUrl} setRelayBaseUrl={setRelayBaseUrl}
-              relayApiKey={relayApiKey} setRelayApiKey={setRelayApiKey}
+              stations={stations} setStations={setStations}
               relayVendorKeys={relayVendorKeys} setRelayVendorKeys={setRelayVendorKeys}
-              relayDefaultModels={relayDefaultModels} setRelayDefaultModels={setRelayDefaultModels}
             />
           )}
         </div>
@@ -385,44 +402,47 @@ function ModelTreePicker({
 }
 
 function RelayPanel({
-  relayBaseUrl, setRelayBaseUrl,
-  relayApiKey, setRelayApiKey,
+  stations, setStations,
   relayVendorKeys, setRelayVendorKeys,
-  relayDefaultModels, setRelayDefaultModels,
 }: {
-  relayBaseUrl: string
-  setRelayBaseUrl: (v: string) => void
-  relayApiKey: string
-  setRelayApiKey: (v: string) => void
+  stations: RelayStationConfig[]
+  setStations: React.Dispatch<React.SetStateAction<RelayStationConfig[]>>
   relayVendorKeys: Partial<Record<ProviderName, string>>
   setRelayVendorKeys: React.Dispatch<React.SetStateAction<Partial<Record<ProviderName, string>>>>
-  relayDefaultModels: string[]
-  setRelayDefaultModels: (v: string[]) => void
 }) {
-  const [showPicker, setShowPicker] = useState(false)
+  const [pickerIdx, setPickerIdx] = useState<number | null>(null)
+  const [addLimitHint, setAddLimitHint] = useState(false)
+
+  const updateStation = (idx: number, patch: Partial<RelayStationConfig>) => {
+    setStations(prev => prev.map((s, i) => i === idx ? { ...s, ...patch } : s))
+  }
+  const addStation = () => {
+    if (stations.length >= MAX_STATIONS) {
+      setAddLimitHint(true)
+      setTimeout(() => setAddLimitHint(false), 2500)
+      return
+    }
+    setStations(prev => [...prev, {}])
+  }
+  const removeStation = (idx: number) => {
+    setStations(prev => prev.filter((_, i) => i !== idx))
+  }
 
   const sectionStyle: React.CSSProperties = {
     background: '#fff', border: '1px solid var(--line-2)', borderRadius: 14,
     padding: '16px 14px', boxShadow: 'var(--shadow-soft)',
     display: 'flex', flexDirection: 'column', gap: 14,
   }
-  const sectionHeaderStyle: React.CSSProperties = {
-    display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2,
-  }
-  const labelStyle: React.CSSProperties = {
-    fontSize: 13, fontWeight: 700, color: 'var(--ink)',
-  }
-  const descStyle: React.CSSProperties = {
-    fontSize: 11.5, color: 'var(--muted)', marginBottom: 12, lineHeight: 1.5,
-  }
+  const labelStyle: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: 'var(--ink)' }
+  const descStyle: React.CSSProperties = { fontSize: 11.5, color: 'var(--muted)', marginBottom: 12, lineHeight: 1.5 }
 
   return (
     <>
-      {showPicker && (
+      {pickerIdx !== null && (
         <ModelTreePicker
-          selected={relayDefaultModels}
-          onConfirm={setRelayDefaultModels}
-          onClose={() => setShowPicker(false)}
+          selected={stations[pickerIdx]?.defaultModels ?? []}
+          onConfirm={models => updateStation(pickerIdx, { defaultModels: models })}
+          onClose={() => setPickerIdx(null)}
         />
       )}
 
@@ -430,82 +450,127 @@ function RelayPanel({
 
         {/* ── 左列：统一 Key ── */}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={sectionHeaderStyle}>
-            <span style={{ width: 3, height: 16, borderRadius: 2, background: '#0891b2', flexShrink: 0 }} />
-            <span style={labelStyle}>统一 Key</span>
+          {/* 列标题行 */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              <span style={{ width: 3, height: 16, borderRadius: 2, background: '#0891b2', flexShrink: 0 }} />
+              <span style={labelStyle}>统一 Key</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              {addLimitHint && (
+                <span style={{ fontSize: 11, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, padding: '2px 8px' }}>
+                  目前只支持 {MAX_STATIONS} 个中转站
+                </span>
+              )}
+              <button
+                onClick={addStation}
+                title="添加中转站"
+                style={{
+                  border: 'none', background: 'transparent',
+                  cursor: 'pointer', padding: 2, display: 'flex', alignItems: 'center',
+                  opacity: stations.length >= MAX_STATIONS ? 0.35 : 1,
+                }}
+              >
+                <img src={iconAdd} alt="添加" style={{ width: 18, height: 18 }} />
+              </button>
+            </div>
           </div>
           <p style={descStyle}>一个 Key 路由所有模型，适合大多数中转站。</p>
-          <div style={sectionStyle}>
-            {/* Base URL */}
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL</div>
-              <input
-                type="text"
-                value={relayBaseUrl}
-                onChange={e => setRelayBaseUrl(e.target.value)}
-                placeholder="https://api.apiyi.com/v1"
-                style={{
-                  width: '100%', boxSizing: 'border-box',
-                  padding: '9px 11px', borderRadius: 9,
-                  border: '1px solid rgba(8,145,178,.35)',
-                  background: 'rgba(236,254,255,.3)',
-                  fontFamily: 'var(--font-mono)', fontSize: 12,
-                  color: 'var(--ink)', outline: 'none',
-                }}
-              />
-            </div>
-            {/* API Key */}
-            <KeyInput
-              label="API Key"
-              placeholder="sk-..."
-              value={relayApiKey}
-              onChange={setRelayApiKey}
-              docsUrl="https://api.apiyi.com/"
-              docsLabel="获取"
-            />
-            {/* 模型选择 */}
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)' }}>默认模型</div>
-                <button
-                  onClick={() => setShowPicker(true)}
-                  style={{
-                    padding: '4px 12px', borderRadius: 7, fontSize: 12,
-                    border: '1px solid rgba(8,145,178,.35)', background: 'rgba(236,254,255,.4)',
-                    color: '#0891b2', cursor: 'pointer', fontWeight: 600,
-                  }}
-                >
-                  选择模型 →
-                </button>
+
+          {/* 中转站卡片列表 */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {stations.map((station, idx) => (
+              <div key={idx} style={{ ...sectionStyle, position: 'relative' }}>
+                {/* 卡片序号 + 删除按钮 */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: '#0891b2' }}>
+                    中转站 {idx + 1}
+                  </span>
+                  {stations.length > 1 && (
+                    <button
+                      onClick={() => removeStation(idx)}
+                      title="删除此中转站"
+                      style={{
+                        border: 'none', background: 'transparent',
+                        color: 'var(--muted-2)', cursor: 'pointer',
+                        fontSize: 13, padding: '0 2px', lineHeight: 1,
+                      }}
+                    >✕</button>
+                  )}
+                </div>
+
+                {/* Base URL */}
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL</div>
+                  <input
+                    type="text"
+                    value={station.baseUrl ?? ''}
+                    onChange={e => updateStation(idx, { baseUrl: e.target.value })}
+                    placeholder="https://api.apiyi.com/v1"
+                    style={{
+                      width: '100%', boxSizing: 'border-box',
+                      padding: '9px 11px', borderRadius: 9,
+                      border: '1px solid rgba(8,145,178,.35)',
+                      background: 'rgba(236,254,255,.3)',
+                      fontFamily: 'var(--font-mono)', fontSize: 12,
+                      color: 'var(--ink)', outline: 'none',
+                    }}
+                  />
+                </div>
+
+                {/* API Key */}
+                <KeyInput
+                  label="API Key"
+                  placeholder="sk-..."
+                  value={station.apiKey ?? ''}
+                  onChange={v => updateStation(idx, { apiKey: v })}
+                  docsUrl="https://api.apiyi.com/"
+                  docsLabel="获取"
+                />
+
+                {/* 默认模型 */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)' }}>默认模型</div>
+                    <button
+                      onClick={() => setPickerIdx(idx)}
+                      style={{
+                        padding: '4px 12px', borderRadius: 7, fontSize: 12,
+                        border: '1px solid rgba(8,145,178,.35)', background: 'rgba(236,254,255,.4)',
+                        color: '#0891b2', cursor: 'pointer', fontWeight: 600,
+                      }}
+                    >选择模型 →</button>
+                  </div>
+                  {!station.defaultModels?.length ? (
+                    <div style={{ fontSize: 11.5, color: 'var(--muted)', fontStyle: 'italic' }}>
+                      未选择，将使用系统默认模型列表
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {station.defaultModels.map(m => {
+                        const group = RELAY_MODEL_TREE.find(g => g.models.includes(m))
+                        return (
+                          <span key={m} style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 4,
+                            padding: '3px 8px', borderRadius: 6,
+                            background: group ? group.color + '18' : '#f1f5f9',
+                            border: `1px solid ${group ? group.color + '40' : 'var(--line-2)'}`,
+                            fontSize: 11, fontFamily: 'var(--font-mono)',
+                            color: group?.color ?? 'var(--ink)',
+                          }}>
+                            {m}
+                            <button
+                              onClick={() => updateStation(idx, { defaultModels: station.defaultModels!.filter(x => x !== m) })}
+                              style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 11, opacity: .7 }}
+                            >✕</button>
+                          </span>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
-              {relayDefaultModels.length === 0 ? (
-                <div style={{ fontSize: 11.5, color: 'var(--muted)', fontStyle: 'italic' }}>
-                  未选择，将使用系统默认模型列表
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {relayDefaultModels.map(m => {
-                    const group = RELAY_MODEL_TREE.find(g => g.models.includes(m))
-                    return (
-                      <span key={m} style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 4,
-                        padding: '3px 8px', borderRadius: 6,
-                        background: group ? group.color + '18' : '#f1f5f9',
-                        border: `1px solid ${group ? group.color + '40' : 'var(--line-2)'}`,
-                        fontSize: 11, fontFamily: 'var(--font-mono)',
-                        color: group?.color ?? 'var(--ink)',
-                      }}>
-                        {m}
-                        <button
-                          onClick={() => setRelayDefaultModels(relayDefaultModels.filter(x => x !== m))}
-                          style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 11, opacity: .7 }}
-                        >✕</button>
-                      </span>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
+            ))}
           </div>
         </div>
 
@@ -514,7 +579,7 @@ function RelayPanel({
 
         {/* ── 右列：按厂商独立 Key ── */}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={sectionHeaderStyle}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2 }}>
             <span style={{ width: 3, height: 16, borderRadius: 2, background: '#6366f1', flexShrink: 0 }} />
             <span style={labelStyle}>按厂商独立 Key</span>
           </div>
@@ -525,8 +590,8 @@ function RelayPanel({
               <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL（共用）</div>
               <input
                 type="text"
-                value={relayBaseUrl}
-                onChange={e => setRelayBaseUrl(e.target.value)}
+                value={stations[0]?.baseUrl ?? ''}
+                onChange={e => updateStation(0, { baseUrl: e.target.value })}
                 placeholder="https://api.apiyi.com/v1"
                 style={{
                   width: '100%', boxSizing: 'border-box',

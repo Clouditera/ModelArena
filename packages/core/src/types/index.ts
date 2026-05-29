@@ -54,6 +54,12 @@ export interface Conversation {
 
 export type CloudRouterVendor = 'gpt' | 'claude' | 'gemini' | 'glm' | 'kimi' | 'deepseek' | 'minimax'
 
+export interface RelayStationConfig {
+  baseUrl?: string
+  apiKey?: string
+  defaultModels?: string[]
+}
+
 export interface AppSettings {
   apiKeys: Partial<Record<ProviderName, string>>
   /** @deprecated 旧版单一 key，兼容保留 */
@@ -75,4 +81,6 @@ export interface AppSettings {
   keyMode?: 'direct' | 'relay'
   /** 统一 Key 中转模式下，用户手选的默认模型列表（每厂商最多一个） */
   relayDefaultModels?: string[]
+  /** 多中转站配置（最多3个），首个与 relayBaseUrl/relayApiKey 同步 */
+  relayStations?: RelayStationConfig[]
 }
