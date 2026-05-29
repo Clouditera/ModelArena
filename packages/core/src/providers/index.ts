@@ -37,7 +37,6 @@ const ANTHROPIC_MODELS: ModelInfo[] = [
   { id: 'claude-opus-4-7',          name: 'Claude Opus 4.7',    provider: 'anthropic', vendor: 'Anthropic', tag: '超级旗舰', ctx: '200K', color: '#c85c1a', glyph: 'C' },
   { id: 'claude-opus-4-6',          name: 'Claude Opus 4.6',    provider: 'anthropic', vendor: 'Anthropic', tag: '旗舰推理', ctx: '200K', color: '#c85c1a', glyph: 'C' },
   { id: 'claude-sonnet-4-6',        name: 'Claude Sonnet 4.6',  provider: 'anthropic', vendor: 'Anthropic', tag: '均衡旗舰', ctx: '200K', color: '#c85c1a', glyph: 'C' },
-  { id: 'claude-sonnet-4-5-20250929', name: 'Claude Sonnet 4.5', provider: 'anthropic', vendor: 'Anthropic', tag: '均衡稳定', ctx: '200K', color: '#c85c1a', glyph: 'C' },
 ]
 
 const GEMINI_MODELS: ModelInfo[] = [
@@ -71,7 +70,6 @@ const ZHIPU_MODELS: ModelInfo[] = [
 ]
 
 const MINIMAX_MODELS: ModelInfo[] = [
-  { id: 'minimax-m2.1', name: 'MiniMax M2.1', provider: 'minimax', vendor: 'MiniMax', tag: '通用旗舰', ctx: '128K', color: '#e63946', glyph: 'M' },
   { id: 'minimax-m2.5', name: 'MiniMax M2.5', provider: 'minimax', vendor: 'MiniMax', tag: '均衡能力', ctx: '128K', color: '#e63946', glyph: 'M' },
   { id: 'minimax-m2.7', name: 'MiniMax M2.7', provider: 'minimax', vendor: 'MiniMax', tag: '创意写作', ctx: '128K', color: '#e63946', glyph: 'M' },
 ]
