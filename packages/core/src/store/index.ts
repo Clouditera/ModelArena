@@ -12,7 +12,7 @@ function friendlyError(errStr: string, modelId?: string): string {
   if (errStr.includes('InvalidSubscription') || errStr.includes('CodingPlan') || errStr.includes('subscription'))
     return `CloudRouter 的 ${modelId ?? '该模型'} 服务账号订阅已过期，暂时不可用，请联系 CloudRouter 或换用其他模型`
   if (errStr.includes('503'))
-    return `CloudRouter 服务暂时不可用（503），请稍后重试`
+    return `服务暂时不可用（503），请稍后重试或确认中转站是否支持模型 ${modelId ?? ''}`
   if (errStr.includes('401') || errStr.includes('Unauthorized'))
     return `API Key 无效或已过期，请在设置中重新配置`
   if (errStr.includes('429') || errStr.includes('rate limit') || errStr.includes('Rate limit'))
