@@ -247,10 +247,9 @@ function ModelBadge({ model, status, size = 24, fontSize = 10 }: {
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       fontWeight: 800, fontSize, position: 'relative',
       boxShadow: '0 0 0 2px #fff', flexShrink: 0,
-      overflow: 'hidden',
     }}>
       {icon
-        ? <img src={icon} alt={model.name} style={{ width: '78%', height: '78%', objectFit: 'contain' }} />
+        ? <img src={icon} alt={model.name} style={{ width: '78%', height: '78%', objectFit: 'contain', borderRadius: '50%' }} />
         : model.glyph
       }
       {status !== undefined && (
