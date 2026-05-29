@@ -280,10 +280,10 @@ function RelayPanel({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
 
-      {/* ── 上区：统一 Key ── */}
-      <div>
+      {/* ── 左列：统一 Key ── */}
+      <div style={{ flex: '0 0 280px' }}>
         <div style={sectionHeaderStyle}>
           <span style={{ width: 3, height: 16, borderRadius: 2, background: '#0891b2', flexShrink: 0 }} />
           <span style={labelStyle}>统一 Key</span>
@@ -320,8 +320,11 @@ function RelayPanel({
         </div>
       </div>
 
-      {/* ── 下区：按厂商独立 Key ── */}
-      <div>
+      {/* 分隔线 */}
+      <div style={{ flex: '0 0 1px', alignSelf: 'stretch', background: 'var(--line-2)', marginTop: 4 }} />
+
+      {/* ── 右列：按厂商独立 Key ── */}
+      <div style={{ flex: 1, minWidth: 0 }}>
         <div style={sectionHeaderStyle}>
           <span style={{ width: 3, height: 16, borderRadius: 2, background: '#6366f1', flexShrink: 0 }} />
           <span style={labelStyle}>按厂商独立 Key</span>

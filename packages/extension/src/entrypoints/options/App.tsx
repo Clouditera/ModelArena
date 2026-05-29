@@ -196,10 +196,10 @@ export default function OptionsApp() {
             ))}
           </Column>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
 
-            {/* ── 上区：统一 Key ── */}
-            <div>
+            {/* ── 左列：统一 Key ── */}
+            <div style={{ flex: '0 0 280px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 5 }}>
                 <span style={{ width: 3, height: 16, borderRadius: 2, background: '#0891b2', flexShrink: 0 }} />
                 <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>统一 Key</span>
@@ -217,8 +217,11 @@ export default function OptionsApp() {
               </div>
             </div>
 
-            {/* ── 下区：按厂商独立 Key ── */}
-            <div>
+            {/* 分隔线 */}
+            <div style={{ flex: '0 0 1px', alignSelf: 'stretch', background: 'var(--line-2)', marginTop: 4 }} />
+
+            {/* ── 右列：按厂商独立 Key ── */}
+            <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 5 }}>
                 <span style={{ width: 3, height: 16, borderRadius: 2, background: '#6366f1', flexShrink: 0 }} />
                 <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>按厂商独立 Key</span>
