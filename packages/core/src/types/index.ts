@@ -55,6 +55,7 @@ export interface Conversation {
 export type CloudRouterVendor = 'gpt' | 'claude' | 'gemini' | 'glm' | 'kimi' | 'deepseek' | 'minimax'
 
 export interface RelayStationConfig {
+  name?: string
   baseUrl?: string
   apiKey?: string
   defaultModels?: string[]

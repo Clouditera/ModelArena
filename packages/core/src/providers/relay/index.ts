@@ -34,7 +34,9 @@ export class RelayProvider implements Provider {
       throw new Error(`中转站返回了非 JSON 响应：${text.slice(0, 200)}`)
     }
     if (data.error) throw new Error(JSON.stringify(data.error))
-    return data.choices?.[0]?.message?.content as string ?? data.choices?.[0]?.text as string ?? ''
+    type Choice = { message?: { content?: string }; text?: string }
+    const choices = data.choices as Choice[] | undefined
+    return choices?.[0]?.message?.content ?? choices?.[0]?.text ?? ''
   }
 
   async chatStream(model: string, messages: Message[], onChunk: (c: StreamChunk) => void, signal?: AbortSignal): Promise<void> {
