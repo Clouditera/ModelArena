@@ -13,12 +13,17 @@ export class RelayProvider implements Provider {
   }
 
   async chat(model: string, messages: Message[], signal?: AbortSignal): Promise<string> {
-    const res = await fetch(this.endpoint('/chat/completions'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
-      body: JSON.stringify({ model, messages, stream: false }),
-      signal,
-    })
+    let res: Response
+    try {
+      res = await fetch(this.endpoint('/chat/completions'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
+        body: JSON.stringify({ model, messages, stream: false }),
+        signal,
+      })
+    } catch (err) {
+      throw new Error(`无法连接到中转站 ${this.baseUrl}，请确认 URL 是否正确或网络是否可用（${(err as Error).message}）`)
+    }
     if (!res.ok) throw new Error(`Relay ${res.status}: ${await res.text()}`)
     const text = await res.text()
     if (text.trimStart().startsWith('<')) {
@@ -33,12 +38,17 @@ export class RelayProvider implements Provider {
   }
 
   async chatStream(model: string, messages: Message[], onChunk: (c: StreamChunk) => void, signal?: AbortSignal): Promise<void> {
-    const res = await fetch(this.endpoint('/chat/completions'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
-      body: JSON.stringify({ model, messages, stream: true }),
-      signal,
-    })
+    let res: Response
+    try {
+      res = await fetch(this.endpoint('/chat/completions'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
+        body: JSON.stringify({ model, messages, stream: true }),
+        signal,
+      })
+    } catch (err) {
+      throw new Error(`无法连接到中转站 ${this.baseUrl}，请确认 URL 是否正确或网络是否可用（${(err as Error).message}）`)
+    }
     if (!res.ok) throw new Error(`Relay ${res.status}: ${await res.text()}`)
 
     const contentType = res.headers.get('content-type') ?? ''
