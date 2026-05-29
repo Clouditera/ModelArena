@@ -19,6 +19,8 @@ function friendlyError(errStr: string, modelId?: string): string {
     return `请求频率过高，请稍后重试`
   if (errStr.includes('insufficient_quota') || errStr.includes('balance'))
     return `账号余额不足，请充值后重试`
+  if (errStr.includes('Failed to fetch') || errStr.includes('NetworkError') || errStr.includes('network'))
+    return `网络请求失败，请检查网络连接。若使用直连模式，部分海外 API（如 OpenAI）在大陆需要通过中转站访问`
   return errStr
 }
 
