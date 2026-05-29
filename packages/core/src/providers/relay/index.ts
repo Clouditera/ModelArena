@@ -21,6 +21,9 @@ export class RelayProvider implements Provider {
     })
     if (!res.ok) throw new Error(`Relay ${res.status}: ${await res.text()}`)
     const text = await res.text()
+    if (text.trimStart().startsWith('<')) {
+      throw new Error(`API 地址返回了 HTML 页面，请检查 Base URL 是否正确（当前：${this.baseUrl}）`)
+    }
     let data: Record<string, unknown>
     try { data = JSON.parse(text) } catch {
       throw new Error(`中转站返回了非 JSON 响应：${text.slice(0, 200)}`)
@@ -37,6 +40,11 @@ export class RelayProvider implements Provider {
       signal,
     })
     if (!res.ok) throw new Error(`Relay ${res.status}: ${await res.text()}`)
+
+    const contentType = res.headers.get('content-type') ?? ''
+    if (contentType.includes('text/html')) {
+      throw new Error(`API 地址返回了 HTML 页面，请检查 Base URL 是否正确（当前：${this.baseUrl}）`)
+    }
 
     // 读取完整响应体，兼容 SSE 流式和非流式 JSON 两种返回格式
     const reader = res.body!.getReader()
