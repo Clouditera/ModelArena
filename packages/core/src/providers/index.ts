@@ -161,36 +161,29 @@ export function buildRegistry(settings: AppSettings): Map<string, Provider> {
     // relay 模式
     const baseUrl = settings.relayBaseUrl
     if (settings.relayKeyMode === 'per-vendor') {
-      // ProviderName → CloudRouterVendor 的映射（用于从旧 cloudRouterKeys 回退）
       const providerToCrVendor: Partial<Record<ProviderName, CloudRouterVendor>> = {
         openai: 'gpt', anthropic: 'claude', gemini: 'gemini',
         zhipu: 'glm', moonshot: 'kimi', deepseek: 'deepseek', minimax: 'minimax',
       }
       const relayVendors: ProviderName[] = ['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'qwen', 'minimax']
       for (const vendor of relayVendors) {
-        // 优先用 relayVendorKeys，没有则回退到 cloudRouterKeys
         const crVendor = providerToCrVendor[vendor]
         const key = settings.relayVendorKeys?.[vendor]
           ?? (crVendor ? settings.cloudRouterKeys?.[crVendor] : undefined)
         if (!key) continue
-        // cr- 前缀 key 或 baseUrl 指向 CloudRouter，均用 CloudRouterProvider（多端点路由）
-        const isCrKey = key.startsWith('cr-')
-        const isCrUrl = !!baseUrl && baseUrl.includes('cloudrouter')
-        if (isCrKey || isCrUrl) {
+        // cr- 前缀 key 走 CloudRouterProvider（使用 CR 固定域名）；否则走用户配置的 baseUrl
+        if (key.startsWith('cr-')) {
           registry.set(`relay:${vendor}`, new CloudRouterProvider(key))
         } else if (baseUrl) {
           registry.set(`relay:${vendor}`, new RelayProvider(baseUrl, key))
         }
       }
     } else if (settings.relayApiKey) {
-      const baseUrl = settings.relayBaseUrl
-      // cr- 前缀 key 或 baseUrl 指向 CloudRouter，均用 CloudRouterProvider（多端点路由）
-      const isCrKey = settings.relayApiKey.startsWith('cr-')
-      const isCrUrl = !!baseUrl && baseUrl.includes('cloudrouter')
-      if (isCrKey || isCrUrl) {
-        registry.set('relay', new CloudRouterProvider(settings.relayApiKey))
+      const key = settings.relayApiKey
+      if (key.startsWith('cr-')) {
+        registry.set('relay', new CloudRouterProvider(key))
       } else if (baseUrl) {
-        registry.set('relay', new RelayProvider(baseUrl, settings.relayApiKey))
+        registry.set('relay', new RelayProvider(baseUrl, key))
       }
     }
   }
@@ -270,8 +263,6 @@ export async function listAvailableModelsAsync(settings: AppSettings, includeWeb
     )
   } else if (mode === 'relay') {
     if (settings.relayKeyMode === 'per-vendor') {
-      const baseUrl = settings.relayBaseUrl
-      const isCrUrl = !!baseUrl && baseUrl.includes('cloudrouter')
       const provToCrVendor: Partial<Record<ProviderName, CloudRouterVendor>> = {
         openai: 'gpt', anthropic: 'claude', gemini: 'gemini',
         zhipu: 'glm', moonshot: 'kimi', deepseek: 'deepseek', minimax: 'minimax',
@@ -281,22 +272,18 @@ export async function listAvailableModelsAsync(settings: AppSettings, includeWeb
         const crVendor = provToCrVendor[vendor]
         const key = settings.relayVendorKeys?.[vendor]
           ?? (crVendor ? settings.cloudRouterKeys?.[crVendor] : undefined)
-        if (!key) return
-        const isCrKey = key.startsWith('cr-')
-        if (!isCrKey && !isCrUrl) return
+        if (!key || !key.startsWith('cr-')) return
         crBackedProviders.add(vendor)
         const tempProvider = new CloudRouterProvider(key)
         const models = await tempProvider.listModelsAsync()
         crModels.push(...models)
       }))
     } else if (settings.relayApiKey) {
-      const baseUrl = settings.relayBaseUrl
-      const isCrKey = settings.relayApiKey.startsWith('cr-')
-      const isCrUrl = !!baseUrl && baseUrl.includes('cloudrouter')
-      if (isCrKey || isCrUrl) {
+      const key = settings.relayApiKey
+      if (key.startsWith('cr-')) {
         ;['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'qwen', 'minimax', 'cloudrouter']
           .forEach(p => crBackedProviders.add(p))
-        const tempProvider = new CloudRouterProvider(settings.relayApiKey)
+        const tempProvider = new CloudRouterProvider(key)
         const models = await tempProvider.listModelsAsync()
         crModels.push(...models)
       }
