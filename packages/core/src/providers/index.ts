@@ -171,19 +171,19 @@ export function buildRegistry(settings: AppSettings): Map<string, Provider> {
         const key = settings.relayVendorKeys?.[vendor]
           ?? (crVendor ? settings.cloudRouterKeys?.[crVendor] : undefined)
         if (!key) continue
-        // cr- 前缀 key 走 CloudRouterProvider（使用 CR 固定域名）；否则走用户配置的 baseUrl
-        if (key.startsWith('cr-')) {
-          registry.set(`relay:${vendor}`, new CloudRouterProvider(key))
-        } else if (baseUrl) {
+        // 有 baseUrl 优先用用户配置的地址；只有无 baseUrl 且 cr- key 时才走 CloudRouter 固定域名
+        if (baseUrl) {
           registry.set(`relay:${vendor}`, new RelayProvider(baseUrl, key))
+        } else if (key.startsWith('cr-')) {
+          registry.set(`relay:${vendor}`, new CloudRouterProvider(key))
         }
       }
     } else if (settings.relayApiKey) {
       const key = settings.relayApiKey
-      if (key.startsWith('cr-')) {
-        registry.set('relay', new CloudRouterProvider(key))
-      } else if (baseUrl) {
+      if (baseUrl) {
         registry.set('relay', new RelayProvider(baseUrl, key))
+      } else if (key.startsWith('cr-')) {
+        registry.set('relay', new CloudRouterProvider(key))
       }
     }
   }
