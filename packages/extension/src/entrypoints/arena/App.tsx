@@ -40,7 +40,7 @@ const WEB_MODEL_IDS = WEB_MODELS.filter(m => m.available !== false).map(m => m.i
 const DEFAULT_API_MODEL_IDS = [
   'gpt-5.4',
   'claude-sonnet-4-6',
-  'gemini-3.1-pro-high',
+  'gemini-2.5-pro',
   'deepseek-v4-pro',
   'kimi-k2.6',
   'glm-5.1',
