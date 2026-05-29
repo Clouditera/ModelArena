@@ -82,8 +82,16 @@ export class RelayProvider implements Provider {
           hasContent = true
         }
       } catch (e) {
-        // 不是 JSON，忽略，让 store 层处理空内容
         if ((e as Error).message?.startsWith('{')) throw e
+      }
+    }
+
+    // 流式无内容时回退非流式请求（部分中转站 stream:true 返回空流）
+    if (!hasContent) {
+      const content = await this.chat(model, messages, signal)
+      if (content) {
+        onChunk({ modelId: model, delta: content, done: false })
+        hasContent = true
       }
     }
 
