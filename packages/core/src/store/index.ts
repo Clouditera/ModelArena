@@ -208,7 +208,7 @@ export const useArenaStore = create<ArenaState>()(
             models: panes.map(p => p.modelId), sessions, layout,
             createdAt: Date.now(), updatedAt: Date.now(),
           }
-          set(s => ({ conversations: [conv, ...s.conversations].slice(0, 13) }))
+          set(s => ({ conversations: [conv, ...s.conversations] }))
         }
 
         set(s => ({
@@ -384,7 +384,7 @@ export const useArenaStore = create<ArenaState>()(
             }
             set(s => ({
               activeConversationId: conv.id,
-              conversations: [conv, ...s.conversations].slice(0, 13),
+              conversations: [conv, ...s.conversations],
             }))
           }
         }
