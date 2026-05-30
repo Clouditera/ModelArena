@@ -137,6 +137,10 @@ const PREFIX_MAP: [string, PrefixEntry][] = [
   // mimo- 无专属 CR vendor，走通用兜底逻辑
 ]
 
+function isGeminiNativeHost(url: string): boolean {
+  return url.includes('cloudrouter') || url.includes('generativelanguage.googleapis.com') || url.includes('aiplatform.googleapis.com')
+}
+
 export function buildRegistry(settings: AppSettings): Map<string, Provider> {
   const registry = new Map<string, Provider>()
   const { apiKeys, cloudRouterKeys } = settings
@@ -198,6 +202,11 @@ export function buildRegistry(settings: AppSettings): Map<string, Provider> {
         } else return
         registry.set(`relay:${i}`, provider)
         if (i === 0) registry.set('relay', provider)
+        // CloudRouter 或 Google 原生地址：额外注册 GeminiProvider 走原生 /v1beta 格式
+        if (isGeminiNativeHost(url)) {
+          const geminiBase = url.replace(/\/v1(beta)?\/?$/, '')
+          registry.set(`relay:gemini:${i}`, new GeminiProvider(key, geminiBase))
+        }
       })
     }
   }
@@ -414,15 +423,31 @@ export function resolveProvider(
       return null
     }
     // 统一 Key：先按各站 defaultModels 匹配，再回落首个站点
+    // 按 defaultModels 精确匹配
     const stations = settings.relayStations ?? []
     for (let i = 0; i < stations.length; i++) {
       if (stations[i].defaultModels?.includes(modelId)) {
+        // Gemini 模型优先走该站的原生 GeminiProvider（若该站支持）
+        if (modelId.startsWith('gemini-')) {
+          const gp = registry.get(`relay:gemini:${i}`)
+          if (gp) return { provider: gp, resolvedModelId: modelId }
+        }
+        const p = registry.get(`relay:${i}`)
+        return p ? { provider: p, resolvedModelId: modelId } : null
+      }
+    }
+    // 无 defaultModels 的渠道作为兜底（catch-all）
+    for (let i = 0; i < stations.length; i++) {
+      if (!stations[i].defaultModels?.length) {
+        if (modelId.startsWith('gemini-')) {
+          const gp = registry.get(`relay:gemini:${i}`)
+          if (gp) return { provider: gp, resolvedModelId: modelId }
+        }
         const p = registry.get(`relay:${i}`)
         if (p) return { provider: p, resolvedModelId: modelId }
       }
     }
-    const relayProvider = registry.get('relay')
-    return relayProvider ? { provider: relayProvider, resolvedModelId: modelId } : null
+    return null
   }
 
   // 兼容旧格式 "vendor/model"（如 openai/gpt-4o）

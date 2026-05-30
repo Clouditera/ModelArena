@@ -14,12 +14,21 @@ const PROVIDER_MODELS: ModelInfo[] = [
 export class GeminiProvider implements Provider {
   readonly name = 'gemini'
   private client: GoogleGenerativeAI
+  private baseUrl?: string
 
-  constructor(apiKey: string) {
+  constructor(apiKey: string, baseUrl?: string) {
     this.client = new GoogleGenerativeAI(apiKey)
+    this.baseUrl = baseUrl
   }
 
   listModels(): ModelInfo[] { return PROVIDER_MODELS }
+
+  private getModel(model: string) {
+    return this.client.getGenerativeModel(
+      { model },
+      this.baseUrl ? { baseUrl: this.baseUrl } : undefined
+    )
+  }
 
   private toHistory(messages: Message[]) {
     return messages
@@ -28,7 +37,7 @@ export class GeminiProvider implements Provider {
   }
 
   async chat(model: string, messages: Message[], signal?: AbortSignal): Promise<string> {
-    const genModel = this.client.getGenerativeModel({ model })
+    const genModel = this.getModel(model)
     const history = this.toHistory(messages.slice(0, -1))
     const chat = genModel.startChat({ history })
     const res = await chat.sendMessage(messages[messages.length - 1].content)
@@ -36,7 +45,7 @@ export class GeminiProvider implements Provider {
   }
 
   async chatStream(model: string, messages: Message[], onChunk: (c: StreamChunk) => void, signal?: AbortSignal): Promise<void> {
-    const genModel = this.client.getGenerativeModel({ model })
+    const genModel = this.getModel(model)
     const history = this.toHistory(messages.slice(0, -1))
     const chat = genModel.startChat({ history })
     const res = await chat.sendMessageStream(messages[messages.length - 1].content)

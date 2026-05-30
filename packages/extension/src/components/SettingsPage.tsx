@@ -59,7 +59,7 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
       const apiKey = s.apiKey && !s.apiKey.startsWith('••••')
         ? s.apiKey.trim()
         : (s.apiKey ? (prev?.apiKey ?? currentSettings.relayApiKey) : undefined)
-      return { baseUrl: s.baseUrl?.trim() || undefined, apiKey, defaultModels: s.defaultModels }
+      return { name: s.name, baseUrl: s.baseUrl?.trim() || undefined, apiKey, defaultModels: s.defaultModels }
     })
 
     const primary = savedStations[0] ?? {}
@@ -133,7 +133,7 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
 
       {/* 内容区 */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px 48px' }}>
-        <div style={{ maxWidth: 560, margin: '0 auto' }}>
+        <div style={{ maxWidth: 780, margin: '0 auto' }}>
           <RelayPanel stations={stations} setStations={setStations} />
         </div>
       </div>

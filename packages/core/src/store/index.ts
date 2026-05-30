@@ -11,8 +11,10 @@ function friendlyError(errStr: string, modelId?: string): string {
     return `CloudRouter 暂时没有可用的 ${modelId ?? '该模型'} 账号，请稍后重试或换用其他模型`
   if (errStr.includes('InvalidSubscription') || errStr.includes('CodingPlan') || errStr.includes('subscription'))
     return `CloudRouter 的 ${modelId ?? '该模型'} 服务账号订阅已过期，暂时不可用，请联系 CloudRouter 或换用其他模型`
+  if (errStr.includes('not supported for this platform') || errStr.includes('Unsupported protocol'))
+    return `当前渠道不支持模型 ${modelId ?? ''}，请在设置 → 访问渠道配置中，将该模型分配到支持它的渠道`
   if (errStr.includes('503'))
-    return `服务暂时不可用（503），请稍后重试或确认中转站是否支持模型 ${modelId ?? ''}`
+    return `服务暂时不可用（503），请稍后重试或确认渠道是否支持模型 ${modelId ?? ''}`
   if (errStr.includes('401') || errStr.includes('Unauthorized'))
     return `API Key 无效或已过期，请在设置中重新配置`
   if (errStr.includes('429') || errStr.includes('rate limit') || errStr.includes('Rate limit'))
@@ -20,7 +22,7 @@ function friendlyError(errStr: string, modelId?: string): string {
   if (errStr.includes('insufficient_quota') || errStr.includes('balance'))
     return `账号余额不足，请充值后重试`
   if (errStr.includes('Failed to fetch') || errStr.includes('NetworkError') || errStr.includes('network'))
-    return `网络请求失败，请检查网络连接。若使用直连模式，部分海外 API（如 OpenAI）在大陆需要通过中转站访问`
+    return `网络请求失败，请检查网络连接`
   return errStr
 }
 
@@ -298,13 +300,10 @@ export const useArenaStore = create<ArenaState>()(
           if (!resolved) {
             let errMsg: string
             if (settings.keyMode === 'relay' && settings.relayKeyMode !== 'per-vendor') {
-              // 统一 Key 模式：key 有了但路由失败，说明配置有问题
-              errMsg = `模型 ${pane.modelId} 路由失败，请检查 Base URL 和 API Key 配置`
+              errMsg = `模型 ${pane.modelId} 所在渠道未配置 API Key 或 Base URL，请在设置 → 访问渠道配置中补全该渠道的配置`
             } else if (settings.keyMode === 'relay') {
-              // 按厂商独立 Key 模式
               errMsg = `该模型所属厂商未配置 Key，请前往设置页添加对应厂商的 API Key`
             } else {
-              // 厂商直连模式
               errMsg = `该模型所属厂商未配置 Key，请前往设置页添加对应厂商的 API Key`
             }
             set(s => ({ panes: s.panes.map(p => p.id === pane.id ? { ...p, status: 'error' as const, streamingText: undefined, error: errMsg } : p) }))

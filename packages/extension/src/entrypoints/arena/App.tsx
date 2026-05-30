@@ -250,7 +250,7 @@ export default function NewTabApp() {
             onClick={() => setView('settings')}
             className="sidebar-btn"
             style={{
-              display: 'flex', alignItems: 'center', gap: 7,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
               width: '100%', padding: '8px 10px', borderRadius: 9,
               border: '1px solid var(--line-2)', background: '#fff',
               color: 'var(--muted)', fontSize: 12.5, fontWeight: 500,
