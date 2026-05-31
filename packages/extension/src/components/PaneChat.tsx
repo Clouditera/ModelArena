@@ -91,7 +91,7 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
           border: '1px solid transparent', background: 'transparent',
           color: 'var(--ink)', fontWeight: 600, fontSize: 12.5,
         }}>
-          <ModelBadge model={model} status={pane.status} configured={configured} size={22} fontSize={10} />
+          <ModelBadge model={model} status={model.id.startsWith('web:') ? undefined : pane.status} configured={configured} size={22} fontSize={10} />
           <span style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {model.name}
           </span>
@@ -178,7 +178,7 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
             alignItems: 'center', justifyContent: 'center',
             color: 'var(--muted-2)', gap: 8, padding: 16, textAlign: 'center',
           }}>
-            <ModelBadge model={model} status={pane.status} configured={configured} size={36} fontSize={15} />
+            <ModelBadge model={model} status={model.id.startsWith('web:') ? undefined : pane.status} configured={configured} size={36} fontSize={15} />
             <div style={{ fontSize: 12, lineHeight: 1.5, maxWidth: 200 }}>
               <strong style={{ color: 'var(--ink-2)' }}>{model.name}</strong>
             </div>
