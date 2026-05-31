@@ -147,9 +147,11 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
                           {unavailable ? m.tag || '需配置 Key' : m.tag}
                         </div>
                       </div>
-                      <span style={{ fontSize: 9.5, padding: '1px 5px', borderRadius: 999, background: '#f0f2f7', color: 'var(--muted)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
-                        {m.ctx}
-                      </span>
+                      {m.ctx !== '?' && (
+                        <span style={{ fontSize: 9.5, padding: '1px 5px', borderRadius: 999, background: '#f0f2f7', color: 'var(--muted)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
+                          {m.ctx}
+                        </span>
+                      )}
                     </div>
                   )
                 })}
