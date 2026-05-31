@@ -3,7 +3,9 @@ import type { Provider } from '../provider'
 import type { Message, ModelInfo, StreamChunk } from '../../types/index'
 
 const PROVIDER_MODELS: ModelInfo[] = [
+  { id: 'gpt-5.5',             name: 'GPT-5.5',             provider: 'openai', vendor: 'OpenAI', tag: '旗舰增强',   ctx: '128K', color: '#0f1626', glyph: 'G' },
   { id: 'gpt-5.4',             name: 'GPT-5.4',             provider: 'openai', vendor: 'OpenAI', tag: '旗舰多模态', ctx: '128K', color: '#0f1626', glyph: 'G' },
+  { id: 'gpt-5.4-mini',        name: 'GPT-5.4 Mini',        provider: 'openai', vendor: 'OpenAI', tag: '轻量极速',   ctx: '128K', color: '#0f1626', glyph: 'G' },
   { id: 'gpt-5.3-codex',       name: 'GPT-5.3 Codex',       provider: 'openai', vendor: 'OpenAI', tag: '代码专精',   ctx: '128K', color: '#0f1626', glyph: 'G' },
   { id: 'gpt-5.3-codex-spark', name: 'GPT-5.3 Codex Spark', provider: 'openai', vendor: 'OpenAI', tag: '代码加速',   ctx: '128K', color: '#0f1626', glyph: 'G' },
   { id: 'gpt-5.2',             name: 'GPT-5.2',             provider: 'openai', vendor: 'OpenAI', tag: '均衡旗舰',   ctx: '128K', color: '#0f1626', glyph: 'G' },

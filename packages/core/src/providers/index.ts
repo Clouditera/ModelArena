@@ -26,7 +26,9 @@ import { RelayProvider } from './relay/index'
 import { WEB_MODELS } from './web/models'
 
 const OPENAI_MODELS: ModelInfo[] = [
+  { id: 'gpt-5.5',             name: 'GPT-5.5',             provider: 'openai', vendor: 'OpenAI', tag: '旗舰增强',   ctx: '128K', color: '#0f1626', glyph: 'G' },
   { id: 'gpt-5.4',             name: 'GPT-5.4',             provider: 'openai', vendor: 'OpenAI', tag: '旗舰多模态', ctx: '128K', color: '#0f1626', glyph: 'G' },
+  { id: 'gpt-5.4-mini',        name: 'GPT-5.4 Mini',        provider: 'openai', vendor: 'OpenAI', tag: '轻量极速',   ctx: '128K', color: '#0f1626', glyph: 'G' },
   { id: 'gpt-5.3-codex',       name: 'GPT-5.3 Codex',       provider: 'openai', vendor: 'OpenAI', tag: '代码专精',   ctx: '128K', color: '#0f1626', glyph: 'G' },
   { id: 'gpt-5.3-codex-spark', name: 'GPT-5.3 Codex Spark', provider: 'openai', vendor: 'OpenAI', tag: '代码加速',   ctx: '128K', color: '#0f1626', glyph: 'G' },
   { id: 'gpt-5.2',             name: 'GPT-5.2',             provider: 'openai', vendor: 'OpenAI', tag: '均衡旗舰',   ctx: '128K', color: '#0f1626', glyph: 'G' },
@@ -40,10 +42,8 @@ const ANTHROPIC_MODELS: ModelInfo[] = [
 
 const GEMINI_MODELS: ModelInfo[] = [
   { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro Preview', provider: 'gemini', vendor: 'Google', tag: '旗舰预览', ctx: '2M', color: '#1a73e8', glyph: 'G' },
-  { id: 'gemini-3-pro-preview',   name: 'Gemini 3 Pro Preview',   provider: 'gemini', vendor: 'Google', tag: '旗舰预览', ctx: '2M', color: '#1a73e8', glyph: 'G' },
   { id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash Preview', provider: 'gemini', vendor: 'Google', tag: '极速预览', ctx: '2M', color: '#1a73e8', glyph: 'G' },
   { id: 'gemini-2.5-pro',         name: 'Gemini 2.5 Pro',         provider: 'gemini', vendor: 'Google', tag: '均衡旗舰', ctx: '2M', color: '#1a73e8', glyph: 'G' },
-  { id: 'gemini-2.5-flash-thinking', name: 'Gemini 2.5 Flash Thinking', provider: 'gemini', vendor: 'Google', tag: '推理轻量', ctx: '1M', color: '#1a73e8', glyph: 'G' },
   { id: 'gemini-2.5-flash',       name: 'Gemini 2.5 Flash',       provider: 'gemini', vendor: 'Google', tag: '轻量极速', ctx: '1M', color: '#1a73e8', glyph: 'G' },
 ]
 
@@ -239,8 +239,8 @@ export async function listAvailableModelsAsync(settings: AppSettings, includeWeb
           ?? (crVendor ? settings.cloudRouterKeys?.[crVendor] : undefined)
         if (key) configuredDirect.add(provName!)
       }
-    } else if (settings.relayApiKey) {
-      // 统一 Key 模式：只要有 key，所有模型视为可用
+    } else if (settings.relayApiKey || settings.relayStations?.some(s => s.apiKey)) {
+      // 统一 Key 模式：只要有任意渠道配置了 key，所有模型视为可用
       ;['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'qwen', 'minimax', 'cloudrouter'].forEach(p => configuredDirect.add(p))
     }
   } else {
@@ -358,7 +358,7 @@ export function listAvailableModels(settings: AppSettings, includeWebModels = fa
           ?? (crVendor ? cloudRouterKeys?.[crVendor] : undefined)
         if (key) configuredDirect.add(vendor)
       }
-    } else if (settings.relayApiKey) {
+    } else if (settings.relayApiKey || settings.relayStations?.some(s => s.apiKey)) {
       // 统一 Key：所有模型视为可用
       ;['openai', 'anthropic', 'gemini', 'zhipu', 'deepseek', 'moonshot', 'qwen', 'minimax', 'cloudrouter'].forEach(p => configuredDirect.add(p))
     }

@@ -36,6 +36,14 @@ export default function PaneChat({ pane, model, availableModels, onChangeModel, 
   const bodyRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
+  // 发送后若 error 提示未配置/未分配，圆点变灰
+  const configured: boolean = !(
+    pane.error?.includes('未配置') ||
+    pane.error?.includes('未分配') ||
+    pane.error?.includes('未配置 API Key') ||
+    pane.error?.includes('未配置 Key')
+  )
+
   useEffect(() => {
     if (bodyRef.current) {
       bodyRef.current.scrollTop = bodyRef.current.scrollHeight
@@ -90,7 +98,7 @@ export default function PaneChat({ pane, model, availableModels, onChangeModel, 
           border: '1px solid transparent', background: 'transparent',
           color: 'var(--ink)', fontWeight: 600, fontSize: 12.5,
         }}>
-          <ModelBadge model={model} status={pane.status} size={22} fontSize={10} />
+          <ModelBadge model={model} status={pane.status} configured={configured} size={22} fontSize={10} />
           <span style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {model.name}
           </span>
@@ -175,7 +183,7 @@ export default function PaneChat({ pane, model, availableModels, onChangeModel, 
             alignItems: 'center', justifyContent: 'center',
             color: 'var(--muted-2)', gap: 8, padding: 16, textAlign: 'center',
           }}>
-            <ModelBadge model={model} size={36} fontSize={15} />
+            <ModelBadge model={model} status={pane.status} configured={configured} size={36} fontSize={15} />
             <div style={{ fontSize: 12, lineHeight: 1.5, maxWidth: 200 }}>
               <strong style={{ color: 'var(--ink-2)' }}>{model.name}</strong>
             </div>
@@ -235,10 +243,18 @@ function getModelIcon(model: ModelInfo): string | null {
   return vendorMap[model.vendor] ?? null
 }
 
-function ModelBadge({ model, status, size = 24, fontSize = 10 }: {
-  model: ModelInfo; status?: string; size?: number; fontSize?: number
+function ModelBadge({ model, status, configured, size = 24, fontSize = 10 }: {
+  model: ModelInfo; status?: string; configured?: boolean; size?: number; fontSize?: number
 }) {
   const icon = getModelIcon(model)
+
+  // 小圆点颜色：streaming=黄，configured=false=灰，否则绿
+  const dotColor = status === 'streaming'
+    ? '#ffba00'
+    : configured === false
+      ? '#aaa'
+      : '#1faa6b'
+
   return (
     <span style={{
       width: size, height: size, borderRadius: '50%',
@@ -255,7 +271,7 @@ function ModelBadge({ model, status, size = 24, fontSize = 10 }: {
       {status !== undefined && (
         <span style={{
           position: 'absolute', right: -1, bottom: -1, width: 8, height: 8, borderRadius: '50%',
-          background: status === 'streaming' ? '#ffba00' : '#1faa6b',
+          background: dotColor,
           border: '2px solid #fff',
         }} />
       )}

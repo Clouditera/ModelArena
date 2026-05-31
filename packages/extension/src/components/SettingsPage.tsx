@@ -145,7 +145,7 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
 
 /* 模型树数据 */
 const RELAY_MODEL_TREE: { vendor: string; label: string; color: string; models: string[] }[] = [
-  { vendor: 'openai',    label: 'OpenAI',   color: '#0f1626', models: ['gpt-5.2','gpt-5.3-codex','gpt-5.3-codex-spark','gpt-5.4','gpt-5.4-mini','gpt-5.5'] },
+  { vendor: 'openai',    label: 'OpenAI',   color: '#0f1626', models: ['gpt-5.5','gpt-5.4','gpt-5.4-mini','gpt-5.3-codex','gpt-5.3-codex-spark','gpt-5.2'] },
   { vendor: 'gemini',   label: 'Gemini',   color: '#1a73e8', models: ['gemini-2.5-flash','gemini-2.5-flash-thinking','gemini-2.5-pro','gemini-3-flash-preview','gemini-3-pro-preview','gemini-3.1-pro-preview'] },
   { vendor: 'claude',   label: 'Claude',   color: '#c85c1a', models: ['claude-haiku-4-5-20251001','claude-opus-4-6','claude-opus-4-7','claude-sonnet-4-6'] },
   { vendor: 'deepseek', label: 'DeepSeek', color: '#2b5ce6', models: ['deepseek-v3.2','deepseek-v4-flash','deepseek-v4-pro'] },
