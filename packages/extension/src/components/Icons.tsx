@@ -86,13 +86,19 @@ export function IconKey({ size = 14 }: { size?: number }) {
   )
 }
 
-export function IconLayout({ cols, size = 14 }: { cols: number; size?: number }) {
+export function IconLayout({ cols, rows = 1, size = 14 }: { cols: number; rows?: number; size?: number }) {
   const gap = 1.5
-  const w = (14 - gap * (cols - 1)) / cols
+  const cellW = (14 - gap * (cols - 1)) / cols
+  const cellH = (14 - gap * (rows - 1)) / rows
+  const cells = Array.from({ length: cols * rows }, (_, i) => {
+    const col = i % cols
+    const row = Math.floor(i / cols)
+    return { x: col * (cellW + gap), y: row * (cellH + gap) }
+  })
   return (
-    <svg {...s(size)} viewBox="0 0 14 14" fill="currentColor">
-      {Array.from({ length: cols }).map((_, i) => (
-        <rect key={i} x={i * (w + gap)} y={0} width={w} height={14} rx={1} />
+    <svg {...s(size)} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.5}>
+      {cells.map(({ x, y }, i) => (
+        <rect key={i} x={x + 0.75} y={y + 0.75} width={cellW - 1.5} height={cellH - 1.5} rx={1} />
       ))}
     </svg>
   )

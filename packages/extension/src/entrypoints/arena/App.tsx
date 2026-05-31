@@ -204,7 +204,7 @@ export default function NewTabApp() {
                   cursor: 'pointer', transition: 'all .15s',
                 }}
               >
-                <IconLayout cols={n === 6 ? 3 : n === 4 ? 2 : n} size={13} />
+                <IconLayout cols={n === 6 ? 3 : n === 4 ? 2 : n} rows={n >= 4 ? 2 : 1} size={13} />
               </button>
             ))}
           </div>
