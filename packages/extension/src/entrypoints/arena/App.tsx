@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useArenaStore, registerWebProvider } from '@model-arena/core'
-import type { ModelInfo } from '@model-arena/core'
+import type { ModelInfo, AppSettings } from '@model-arena/core'
 import { WEB_MODELS } from '@model-arena/core'
 import { WebBridgeProvider } from '../../webbridge/WebBridgeProvider'
 import icon24 from '../../../public/icons/icon-24.svg'
@@ -46,8 +46,21 @@ const DEFAULT_API_MODEL_IDS = [
   'glm-5.1',
 ]
 
-const LAYOUT_GRIDS: Record<number, { cols: number; rows: number }> = {
-  1: { cols: 1, rows: 1 },
+// 判断模型是否已配置可路由（不依赖错误消息，在发消息前就能反映状态）
+function isModelConfigured(modelId: string, settings: AppSettings): boolean {
+  if (modelId.startsWith('web:')) return true
+  const mode = settings.keyMode ?? 'direct'
+  if (mode === 'direct') return true  // direct 模式由 model.available 控制
+  if (settings.relayKeyMode === 'per-vendor') return true  // 按厂商模式不做细化判断
+  const stations = settings.relayStations ?? []
+  // 模型在某个渠道的 defaultModels 中，且该渠道有 key
+  if (stations.some(s => s.defaultModels?.includes(modelId) && s.apiKey)) return true
+  // 存在 catch-all 渠道（无 defaultModels）且有 key
+  if (stations.some(s => !s.defaultModels?.length && s.apiKey)) return true
+  return false
+}
+
+const LAYOUT_GRIDS: Record<number, { cols: number; rows: number }> = {  1: { cols: 1, rows: 1 },
   2: { cols: 2, rows: 1 },
   4: { cols: 2, rows: 2 },
   6: { cols: 3, rows: 2 },
@@ -277,6 +290,7 @@ export default function NewTabApp() {
               pane={pane}
               model={findModel(pane.modelId)}
               availableModels={isWebMode ? WEB_MODELS : availableModels.filter(m => m.provider !== 'web').map(m => ({ ...m, available: true }))}
+              configured={isModelConfigured(pane.modelId, settings)}
               onChangeModel={mid => setPaneModel(pane.id, mid)}
               onStop={() => stopPane(pane.id)}
               onRetry={() => retryPane(pane.id)}

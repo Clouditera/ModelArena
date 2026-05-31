@@ -25,24 +25,17 @@ interface Props {
   pane: Pane
   model: ModelInfo
   availableModels: ModelInfo[]
+  configured: boolean
   onChangeModel: (modelId: string) => void
   onStop: () => void
   onRetry: () => void
 }
 
-export default function PaneChat({ pane, model, availableModels, onChangeModel, onStop, onRetry }: Props) {
+export default function PaneChat({ pane, model, availableModels, configured, onChangeModel, onStop, onRetry }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 })
   const bodyRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
-
-  // 发送后若 error 提示未配置/未分配，圆点变灰
-  const configured: boolean = !(
-    pane.error?.includes('未配置') ||
-    pane.error?.includes('未分配') ||
-    pane.error?.includes('未配置 API Key') ||
-    pane.error?.includes('未配置 Key')
-  )
 
   useEffect(() => {
     if (bodyRef.current) {
