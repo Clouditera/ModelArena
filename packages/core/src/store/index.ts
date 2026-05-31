@@ -292,7 +292,10 @@ export const useArenaStore = create<ArenaState>()(
           // 不可用模型（如 web:glm 待实现）直接设错误态，不发起请求
           const modelInfo = get().availableModels.find(m => m.id === pane.modelId)
           if (modelInfo?.available === false) {
-            set(s => ({ panes: s.panes.map(p => p.id === pane.id ? { ...p, status: 'error' as const, streamingText: undefined, error: modelInfo.tag || '待实现' } : p) }))
+            const errMsg = pane.modelId.startsWith('web:')
+              ? '待实现'
+              : `模型 ${pane.modelId} 未配置访问渠道信息，请在配置 Key → 配置页面完成或补全该模型的配置`
+            set(s => ({ panes: s.panes.map(p => p.id === pane.id ? { ...p, status: 'error' as const, streamingText: undefined, error: errMsg } : p) }))
             return
           }
 
