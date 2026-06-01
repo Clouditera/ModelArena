@@ -9,7 +9,15 @@ export default defineConfig({
     description: '同屏对比主流大模型，快速找到最优解',
     permissions: ['storage', 'contextMenus', 'activeTab', 'scripting', 'tabs'],
     host_permissions: [
-      '<all_urls>',
+      'https://chatgpt.com/*',
+      'https://chat.openai.com/*',
+      'https://claude.ai/*',
+      'https://gemini.google.com/*',
+      'https://www.kimi.com/*',
+      'https://kimi.com/*',
+      'https://moonshot.cn/*',
+      'https://tongyi.aliyun.com/*',
+      'https://chatglm.cn/*',
     ],
     options_ui: {
       page: 'options.html',

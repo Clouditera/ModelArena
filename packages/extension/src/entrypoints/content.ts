@@ -1,5 +1,10 @@
 export default defineContentScript({
-  matches: ['<all_urls>'],
+  matches: [
+    'https://www.kimi.com/*',
+    'https://kimi.com/*',
+    'https://moonshot.cn/*',
+    'https://chatglm.cn/*',
+  ],
   runAt: 'document_idle',
   main() {
     // Kimi bridge
