@@ -8,6 +8,7 @@ export * from './moonshot/index'
 export * from './qwen/index'
 export * from './minimax/index'
 export * from './cloudrouter/index'
+export * from './relay/index'
 export * from './web/models'
 export * from './web/protocol'
 
