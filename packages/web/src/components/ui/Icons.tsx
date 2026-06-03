@@ -1,113 +1,114 @@
-import type { SVGProps } from 'react'
+import React from 'react'
 
-type P = SVGProps<SVGSVGElement>
+const s = (size = 16) => ({ width: size, height: size, flexShrink: 0 as const })
 
-export const IconPlus = (p: P) => (
-  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" {...p}>
-    <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-  </svg>
-)
-export const IconCollapse = (p: P) => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" {...p}>
-    <path d="M10 4L6 8l4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-    <path d="M3 3.5v9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-  </svg>
-)
-export const IconExpand = (p: P) => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" {...p}>
-    <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-    <path d="M13 3.5v9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-  </svg>
-)
-export const IconChevron = (p: P) => (
-  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" {...p}>
-    <path d="M3 4.5L6 7.5l3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-  </svg>
-)
-export const IconSend = (p: P) => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" {...p}>
-    <path d="M8 13V3M4 7l4-4 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-  </svg>
-)
-export const IconStop = (p: P) => (
-  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" {...p}>
-    <rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor"/>
-  </svg>
-)
-export const IconRefresh = (p: P) => (
-  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" {...p}>
-    <path d="M13 7.5A5 5 0 103.6 11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-    <path d="M13 3.5V7h-3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-  </svg>
-)
-export const IconCopy = (p: P) => (
-  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" {...p}>
-    <rect x="5" y="5" width="8" height="9" rx="1.6" stroke="currentColor" strokeWidth="1.4"/>
-    <path d="M3 11V3.5C3 3 3.4 2.5 4 2.5h7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-  </svg>
-)
-export const IconMore = (p: P) => (
-  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" {...p}>
-    <circle cx="4" cy="8" r="1" fill="currentColor"/>
-    <circle cx="8" cy="8" r="1" fill="currentColor"/>
-    <circle cx="12" cy="8" r="1" fill="currentColor"/>
-  </svg>
-)
-export const IconSearch = (p: P) => (
-  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" {...p}>
-    <circle cx="7" cy="7" r="4" stroke="currentColor" strokeWidth="1.5"/>
-    <path d="M10 10l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-  </svg>
-)
-export const IconSettings = (p: P) => (
-  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" {...p}>
-    <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.4"/>
-    <path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3.1 3.1l1 1M11.9 11.9l1 1M11.9 3.1l-1 1M3.1 11.9l1-1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-  </svg>
-)
-export const IconGlobe = (p: P) => (
-  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" {...p}>
-    <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.4"/>
-    <path d="M8 1.5C8 1.5 5.5 4 5.5 8s2.5 6.5 2.5 6.5M8 1.5C8 1.5 10.5 4 10.5 8S8 14.5 8 14.5" stroke="currentColor" strokeWidth="1.4"/>
-    <path d="M1.5 8h13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-    <path d="M2.5 5h11M2.5 11h11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-  </svg>
-)
-export const IconKey = (p: P) => (
-  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" {...p}>
-    <circle cx="5.5" cy="5.5" r="3" stroke="currentColor" strokeWidth="1.4"/>
-    <circle cx="5.5" cy="5.5" r="1.2" fill="currentColor"/>
-    <path d="M8 8l5 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-    <path d="M10.5 10.5v2M12.5 12.5v1.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-  </svg>
-)
+export function IconSend({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 8L2 2l3 6-3 6 12-6z" />
+    </svg>
+  )
+}
 
-export const IconLayout1 = (p: P) => (
-  <svg width="18" height="14" viewBox="0 0 18 14" fill="none" {...p}>
-    <rect x="1" y="1" width="16" height="12" rx="2" stroke="currentColor" strokeWidth="1.4"/>
-  </svg>
-)
-export const IconLayout2 = (p: P) => (
-  <svg width="18" height="14" viewBox="0 0 18 14" fill="none" {...p}>
-    <rect x="1"  y="1" width="7" height="12" rx="2" stroke="currentColor" strokeWidth="1.4"/>
-    <rect x="10" y="1" width="7" height="12" rx="2" stroke="currentColor" strokeWidth="1.4"/>
-  </svg>
-)
-export const IconLayout4 = (p: P) => (
-  <svg width="18" height="14" viewBox="0 0 18 14" fill="none" {...p}>
-    <rect x="1"  y="1" width="7" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
-    <rect x="10" y="1" width="7" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
-    <rect x="1"  y="7.5" width="7" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
-    <rect x="10" y="7.5" width="7" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
-  </svg>
-)
-export const IconLayout6 = (p: P) => (
-  <svg width="20" height="14" viewBox="0 0 20 14" fill="none" {...p}>
-    <rect x="1"   y="1" width="5" height="5.5" rx="1.2" stroke="currentColor" strokeWidth="1.4"/>
-    <rect x="7.5" y="1" width="5" height="5.5" rx="1.2" stroke="currentColor" strokeWidth="1.4"/>
-    <rect x="14"  y="1" width="5" height="5.5" rx="1.2" stroke="currentColor" strokeWidth="1.4"/>
-    <rect x="1"   y="7.5" width="5" height="5.5" rx="1.2" stroke="currentColor" strokeWidth="1.4"/>
-    <rect x="7.5" y="7.5" width="5" height="5.5" rx="1.2" stroke="currentColor" strokeWidth="1.4"/>
-    <rect x="14"  y="7.5" width="5" height="5.5" rx="1.2" stroke="currentColor" strokeWidth="1.4"/>
-  </svg>
-)
+export function IconStop({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="currentColor">
+      <rect x="4" y="4" width="8" height="8" rx="1.5" />
+    </svg>
+  )
+}
+
+export function IconRefresh({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4.51717 4.63589H5.97017C6.10278 4.63589 6.22996 4.68857 6.32373 4.78234C6.41749 4.87611 6.47017 5.00328 6.47017 5.13589C6.47017 5.2685 6.41749 5.39568 6.32373 5.48945C6.22996 5.58321 6.10278 5.63589 5.97017 5.63589H3.64017C3.50756 5.63589 3.38039 5.58321 3.28662 5.48945C3.19285 5.39568 3.14017 5.2685 3.14017 5.13589V2.80789C3.14017 2.67528 3.19285 2.54811 3.28662 2.45434C3.38039 2.36057 3.50756 2.30789 3.64017 2.30789C3.77278 2.30789 3.89996 2.36057 3.99373 2.45434C4.08749 2.54811 4.14017 2.67528 4.14017 2.80789V3.59789C4.9982 2.80935 6.06729 2.28773 7.21687 2.09675C8.36645 1.90577 9.54677 2.05369 10.6137 2.52245C11.6806 2.99121 12.5879 3.76051 13.2248 4.73641C13.8617 5.71231 14.2006 6.85255 14.2002 8.01789C14.2002 9.60902 13.5682 11.135 12.4432 12.2602C11.3182 13.3854 9.7923 14.0176 8.20117 14.0179C6.60987 14.0179 5.08375 13.3858 3.95853 12.2605C2.83331 11.1353 2.20117 9.60919 2.20117 8.01789H3.20117C3.20117 9.34397 3.72796 10.6157 4.66564 11.5534C5.60332 12.4911 6.87509 13.0179 8.20117 13.0179C9.52725 13.0179 10.799 12.4911 11.7367 11.5534C12.6744 10.6157 13.2012 9.34397 13.2012 8.01789C13.2012 7.01079 12.8972 6.02715 12.3288 5.19576C11.7605 4.36436 10.9543 3.72398 10.0159 3.35847C9.07744 2.99295 8.0505 2.91934 7.06954 3.14728C6.08857 3.37521 5.1993 3.89406 4.51817 4.63589H4.51717Z" fill="currentColor"/>
+    </svg>
+  )
+}
+
+export function IconCopy({ size = 14 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="6" y="6" width="8" height="8" rx="2" />
+      <path d="M10 6V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2" />
+    </svg>
+  )
+}
+
+export function IconChevron({ size = 14 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 6l4 4 4-4" />
+    </svg>
+  )
+}
+
+export function IconSettings({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="8" cy="8" r="2.5" />
+      <path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3.05 3.05l1.06 1.06M11.89 11.89l1.06 1.06M11.89 4.11l1.06-1.06M3.05 12.95l1.06-1.06" />
+    </svg>
+  )
+}
+
+export function IconPlus({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+      <path d="M8 3v10M3 8h10" />
+    </svg>
+  )
+}
+
+export function IconExpand({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 4H4v2M4 4l3 3M10 12h2v-2M12 12l-3-3" />
+    </svg>
+  )
+}
+
+export function IconGlobe({ size = 14 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+      <circle cx="8" cy="8" r="6.5" />
+      <path d="M8 1.5C8 1.5 5.5 4 5.5 8s2.5 6.5 2.5 6.5M8 1.5C8 1.5 10.5 4 10.5 8S8 14.5 8 14.5" />
+      <path d="M1.5 8h13M2.5 5h11M2.5 11h11" />
+    </svg>
+  )
+}
+
+export function IconKey({ size = 14 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+      <path d="M7.00004 7.12602V1.50002C6.99991 1.43428 7.01275 1.36915 7.03782 1.30837C7.06289 1.2476 7.09969 1.19236 7.14614 1.14582C7.19258 1.09929 7.24774 1.06237 7.30847 1.03718C7.3692 1.01199 7.4343 0.999023 7.50005 0.999023L10.5 1.00002C10.6327 1.00002 10.7598 1.0527 10.8536 1.14647C10.9474 1.24024 11 1.36742 11 1.50002C11 1.63263 10.9474 1.75981 10.8536 1.85358C10.7598 1.94735 10.6327 2.00002 10.5 2.00002H8.00004V4.00002H10.5C10.6327 4.00002 10.7598 4.0527 10.8536 4.14647C10.9474 4.24024 11 4.36742 11 4.50002C11 4.63263 10.9474 4.75981 10.8536 4.85358C10.7598 4.94735 10.6327 5.00002 10.5 5.00002H8.00004V7.00002C9.0172 7.00103 9.99578 7.38949 10.7367 8.08639C11.4776 8.78329 11.9252 9.73628 11.9884 10.7515C12.0516 11.7667 11.7257 12.7678 11.0769 13.5512C10.4282 14.3346 9.50533 14.8415 8.49615 14.9686C7.48697 15.0958 6.46725 14.8337 5.64445 14.2357C4.82165 13.6377 4.25756 12.7487 4.06696 11.7496C3.87636 10.7504 4.07355 9.7162 4.61843 8.85729C5.1633 7.99838 6.01493 7.37931 7.00004 7.12602ZM8.00004 14C8.39401 14 8.78412 13.9224 9.1481 13.7717C9.51207 13.6209 9.84279 13.3999 10.1214 13.1213C10.3999 12.8428 10.6209 12.5121 10.7717 12.1481C10.9224 11.7841 11 11.394 11 11C11 10.6061 10.9224 10.216 10.7717 9.85197C10.6209 9.488 10.3999 9.15728 10.1214 8.8787C9.84279 8.60013 9.51207 8.37915 9.1481 8.22839C8.78412 8.07762 8.39401 8.00002 8.00004 8.00002C7.2044 8.00002 6.44133 8.31609 5.87872 8.8787C5.31612 9.44131 5.00004 10.2044 5.00004 11C5.00004 11.7957 5.31612 12.5587 5.87872 13.1213C6.44133 13.684 7.2044 14 8.00004 14Z" />
+    </svg>
+  )
+}
+
+export function IconLayout({ cols, rows = 1, size = 14 }: { cols: number; rows?: number; size?: number }) {
+  const gap = 1.5
+  const cellW = (14 - gap * (cols - 1)) / cols
+  const cellH = (14 - gap * (rows - 1)) / rows
+  const cells = Array.from({ length: cols * rows }, (_, i) => {
+    const col = i % cols
+    const row = Math.floor(i / cols)
+    return { x: col * (cellW + gap), y: row * (cellH + gap) }
+  })
+  return (
+    <svg {...s(size)} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.5}>
+      {cells.map(({ x, y }, i) => (
+        <rect key={i} x={x + 0.75} y={y + 0.75} width={cellW - 1.5} height={cellH - 1.5} rx={1} />
+      ))}
+    </svg>
+  )
+}
+
+export function IconSearch({ size = 14 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <circle cx="7" cy="7" r="4" />
+      <path d="M10 10l3 3" />
+    </svg>
+  )
+}

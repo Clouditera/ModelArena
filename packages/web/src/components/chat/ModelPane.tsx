@@ -1,8 +1,19 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import ReactDOM from 'react-dom'
 import type { ModelInfo, Message } from '@model-arena/core'
-import { IconStop, IconRefresh, IconMore, IconChevron, IconCopy } from '@/components/ui/Icons'
+import { IconStop, IconRefresh, IconChevron, IconCopy } from '../ui/Icons'
+
+const iconChatGPT = '/icons/chatGPT.svg'
+const iconClaude = '/icons/Claude.svg'
+const iconGemini = '/icons/Gemini.svg'
+const iconDeepSeek = '/icons/deepseek.svg'
+const iconKIMI = '/icons/KIMI.svg'
+const iconQwen = '/icons/千问.svg'
+const iconGLM = '/icons/智谱GLM.svg'
+const iconMiniMax = '/icons/MiniMax.svg'
+const iconXiaoMiMiMo = '/icons/xiaomimimo.svg'
 
 interface Pane {
   id: string
@@ -17,14 +28,20 @@ interface Props {
   pane: Pane
   model: ModelInfo
   availableModels: ModelInfo[]
+  configured: boolean
   onChangeModel: (modelId: string) => void
   onStop: () => void
   onRetry: () => void
 }
 
-export default function ModelPane({ pane, model, availableModels, onChangeModel, onStop, onRetry }: Props) {
+export default function ModelPane({ pane, model, availableModels, configured, onChangeModel, onStop, onRetry }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [menuPos, setMenuPos] = useState({ top: 0, left: 0 })
+  const [mounted, setMounted] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => { setMounted(true) }, [])
 
   useEffect(() => {
     if (bodyRef.current) {
@@ -41,160 +58,218 @@ export default function ModelPane({ pane, model, availableModels, onChangeModel,
     return () => document.removeEventListener('mousedown', close)
   }, [menuOpen])
 
-  const hasContent = pane.messages.length > 0 || pane.streamingText !== undefined
+  const openMenu = () => {
+    if (triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect()
+      setMenuPos({ top: rect.bottom + 4, left: rect.left })
+    }
+    setMenuOpen(o => !o)
+  }
 
-  // 按厂商分组展示下拉
-  const grouped = availableModels.reduce<Record<string, ModelInfo[]>>((acc, m) => {
-    ;(acc[m.vendor] ??= []).push(m)
-    return acc
-  }, {})
+  const isWebOnly = availableModels.length > 0 && availableModels.every(m => m.provider === 'web')
+  const grouped = isWebOnly
+    ? { 'Web 直连': availableModels }
+    : availableModels.reduce<Record<string, ModelInfo[]>>((acc, m) => {
+        ;(acc[m.vendor] ??= []).push(m)
+        return acc
+      }, {})
+
+  const hasContent = pane.messages.length > 0 || pane.streamingText !== undefined
 
   return (
     <div style={{
       display: 'flex', flexDirection: 'column', height: '100%',
       background: 'linear-gradient(180deg, var(--pane-grad-1), var(--pane-grad-2))',
-      border: '1px solid var(--line-2)',
-      borderRadius: 'var(--radius-pane)',
-      boxShadow: 'var(--shadow-soft)',
-      overflow: 'hidden', position: 'relative',
+      border: '1px solid var(--line-2)', borderRadius: 'var(--radius-pane)',
+      boxShadow: 'var(--shadow-soft)', overflow: 'hidden', position: 'relative',
     }}>
-      {/* 面板头 */}
       <header style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '12px 14px', gap: 8,
+        padding: '8px 10px', gap: 6,
         borderBottom: '1px solid var(--hairline)',
-        background: 'rgba(255,255,255,.6)', backdropFilter: 'blur(6px)',
+        background: 'rgba(255,255,255,.7)', backdropFilter: 'blur(6px)',
+        flexShrink: 0,
       }}>
-        <button data-pane-menu onClick={() => setMenuOpen(o => !o)} style={{
-          display: 'inline-flex', alignItems: 'center', gap: 8,
-          padding: '4px 10px 4px 4px', borderRadius: 999,
+        <button ref={triggerRef} data-pane-menu onClick={openMenu} style={{
+          display: 'inline-flex', alignItems: 'center', gap: 6,
+          padding: '3px 8px 3px 3px', borderRadius: 999,
           border: '1px solid transparent', background: 'transparent',
-          color: 'var(--ink)', fontWeight: 600, fontSize: 13.5,
+          color: 'var(--ink)', fontWeight: 600, fontSize: 12.5,
         }}>
-          <ModelBadge model={model} status={pane.status} />
-          <span>{model.name}</span>
-          <IconChevron style={{ color: 'var(--muted)' }} />
+          <ModelBadge model={model} status={model.id.startsWith('web:') ? undefined : pane.status} configured={configured} size={22} fontSize={10} />
+          <span style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {model.name}
+          </span>
+          <IconChevron size={12} />
         </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           {pane.status === 'streaming' && (
-            <button onClick={onStop} title="停止生成" style={iconBtnStyle}>
-              <IconStop />
-            </button>
+            <IconBtn onClick={onStop} title="停止"><IconStop size={13} /></IconBtn>
           )}
-          <button onClick={onRetry} disabled={pane.status === 'streaming'} title="重试" style={iconBtnStyle}>
-            <IconRefresh />
-          </button>
-          <button title="更多" style={iconBtnStyle}>
-            <IconMore />
-          </button>
+          <IconBtn onClick={onRetry} disabled={pane.status === 'streaming'} title="重试">
+            <IconRefresh size={13} />
+          </IconBtn>
         </div>
 
-        {/* 模型选择下拉 */}
-        {menuOpen && (
+        {mounted && menuOpen && ReactDOM.createPortal(
           <div data-pane-menu style={{
-            position: 'absolute', top: 52, left: 10, zIndex: 30,
-            width: 300, padding: 6, background: '#fff',
-            border: '1px solid var(--line-2)', borderRadius: 14,
-            boxShadow: '0 30px 60px -20px rgba(15,22,38,.25), 0 6px 16px -6px rgba(15,22,38,.12)',
-            maxHeight: 380, overflowY: 'auto',
+            position: 'fixed', top: menuPos.top, left: menuPos.left, zIndex: 9999,
+            width: 260, padding: 5, background: '#fff',
+            border: '1px solid var(--line-2)', borderRadius: 12,
+            boxShadow: '0 20px 40px -16px rgba(15,22,38,.22), 0 4px 12px -4px rgba(15,22,38,.1)',
+            maxHeight: 400, overflowY: 'auto',
           }}>
-            {Object.entries(grouped).map(([vendor, models]) => (
+            {Object.entries(grouped).filter(([vendor]) => vendor !== 'CloudRouter').map(([vendor, models]) => (
               <div key={vendor}>
-                <div style={{ padding: '6px 10px 3px', fontSize: 11, fontWeight: 600, color: 'var(--muted-2)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                <div style={{
+                  padding: '5px 8px 2px', fontSize: 10, fontWeight: 600,
+                  color: 'var(--muted-2)', textTransform: 'uppercase', letterSpacing: 0.5,
+                }}>
                   {vendor}
                 </div>
                 {models.map(m => {
                   const unavailable = m.available === false
                   return (
-                    <div key={m.id}
+                    <div
+                      key={m.id}
                       onClick={() => { if (!unavailable) { onChangeModel(m.id); setMenuOpen(false) } }}
                       style={{
-                        display: 'flex', alignItems: 'center', gap: 10,
-                        padding: '8px 8px', borderRadius: 10,
+                        display: 'flex', alignItems: 'center', gap: 8,
+                        padding: '7px 8px', borderRadius: 8,
                         cursor: unavailable ? 'not-allowed' : 'pointer',
                         opacity: unavailable ? 0.45 : 1,
                         background: m.id === pane.modelId ? 'var(--accent-soft)' : 'transparent',
-                      }}>
-                      <ModelBadge model={m} size={26} />
-                      <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2, flex: 1 }}>
-                        <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink)' }}>{m.name}</span>
-                        <span style={{ fontSize: 11.5, color: unavailable ? '#e07a00' : 'var(--muted)' }}>
-                          {unavailable ? '需配置 Key' : m.tag}
-                        </span>
+                      }}
+                    >
+                      <ModelBadge model={m} size={22} fontSize={10} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {m.name}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: unavailable ? '#e57c00' : 'var(--muted)' }}>
+                          {unavailable ? m.tag || '需配置 Key' : m.tag}
+                        </div>
                       </div>
-                      <span style={{ fontSize: 10.5, padding: '2px 6px', borderRadius: 999, background: '#f0f2f7', color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
-                        {m.ctx}
-                      </span>
+                      {m.ctx !== '?' && (
+                        <span title="上下文窗口大小，单次对话最大 token 数量" style={{ fontSize: 9.5, padding: '1px 5px', borderRadius: 999, background: '#f0f2f7', color: 'var(--muted)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
+                          {m.ctx}
+                        </span>
+                      )}
                     </div>
                   )
                 })}
               </div>
             ))}
-          </div>
+            {availableModels.length === 0 && (
+              <div style={{ padding: '14px 10px', color: 'var(--muted)', fontSize: 12, textAlign: 'center' }}>
+                加载中...
+              </div>
+            )}
+          </div>,
+          document.body
         )}
       </header>
 
-      {/* 消息体 */}
       <div ref={bodyRef} style={{
-        flex: 1, overflowY: 'auto', padding: '18px 18px 14px',
-        display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0,
+        flex: 1, overflowY: 'auto', padding: '12px 12px 10px',
+        display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0,
       }}>
         {!hasContent && (
           <div style={{
-            flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-            color: 'var(--muted-2)', gap: 10, padding: 24, textAlign: 'center',
+            flex: 1, display: 'flex', flexDirection: 'column',
+            alignItems: 'center', justifyContent: 'center',
+            color: 'var(--muted-2)', gap: 8, padding: 16, textAlign: 'center',
           }}>
-            <ModelBadge model={model} size={40} fontSize={16} />
-            <div style={{ fontSize: 13, lineHeight: 1.6, maxWidth: 240 }}>
-              <strong style={{ color: 'var(--ink-2)' }}>{model.name}</strong> 就绪 · {model.tag}
-              <div style={{ marginTop: 6, fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
-                ctx {model.ctx} · {model.vendor}
-              </div>
+            <ModelBadge model={model} status={model.id.startsWith('web:') ? undefined : pane.status} configured={configured} size={36} fontSize={15} />
+            <div style={{ fontSize: 12, lineHeight: 1.5, maxWidth: 200 }}>
+              <strong style={{ color: 'var(--ink-2)' }}>{model.name}</strong>
             </div>
           </div>
         )}
 
         {pane.messages.map((m, i) =>
           m.role === 'user'
-            ? <UserMsg key={i} text={m.content} />
-            : <AssistantMsg key={i} text={m.content} streaming={false} model={model} />
+            ? <UserBubble key={i} text={m.content} />
+            : <AssistantBubble key={i} text={m.content} streaming={false} />
         )}
 
         {pane.streamingText !== undefined && (
-          <AssistantMsg text={pane.streamingText} streaming={pane.status === 'streaming'} model={model} />
+          <AssistantBubble text={pane.streamingText} streaming={pane.status === 'streaming'} />
         )}
 
-        {pane.error && (
-          <div style={{
-            padding: '10px 14px', borderRadius: 10,
-            background: '#fff5f5', border: '1px solid #fecdd3',
-            color: '#be123c', fontSize: 12.5,
-          }}>
-            {pane.error}
-          </div>
-        )}
+        {pane.error && (() => {
+          const isPending = pane.error === '待实现'
+          return (
+            <div style={{
+              padding: '8px 12px', borderRadius: 8,
+              background: isPending ? '#f5f5f5' : '#fff5f5',
+              border: `1px solid ${isPending ? '#d1d5db' : '#fecdd3'}`,
+              color: isPending ? '#6b7280' : '#be123c', fontSize: 11.5,
+            }}>
+              {isPending ? '待实现…' : pane.error}
+            </div>
+          )
+        })()}
       </div>
     </div>
   )
 }
 
-function ModelBadge({ model, status, size = 28, fontSize = 12 }: {
-  model: ModelInfo; status?: string; size?: number; fontSize?: number
+function getModelIcon(model: ModelInfo): string | null {
+  const webMap: Record<string, string> = {
+    'web:chatgpt':  iconChatGPT,
+    'web:claude':   iconClaude,
+    'web:gemini':   iconGemini,
+    'web:deepseek': iconDeepSeek,
+    'web:kimi':     iconKIMI,
+    'web:qwen':     iconQwen,
+    'web:glm':      iconGLM,
+  }
+  if (model.id in webMap) return webMap[model.id]
+
+  const vendorMap: Record<string, string> = {
+    'OpenAI':      iconChatGPT,
+    'Anthropic':   iconClaude,
+    'Google':      iconGemini,
+    'DeepSeek':    iconDeepSeek,
+    'Moonshot AI': iconKIMI,
+    '阿里云':       iconQwen,
+    '智谱 AI':      iconGLM,
+    'MiniMax':     iconMiniMax,
+    'MiMo':        iconXiaoMiMiMo,
+  }
+  return vendorMap[model.vendor] ?? null
+}
+
+function ModelBadge({ model, status, configured, size = 24, fontSize = 10 }: {
+  model: ModelInfo; status?: string; configured?: boolean; size?: number; fontSize?: number
 }) {
+  const icon = getModelIcon(model)
+
+  const dotColor = status === 'streaming'
+    ? '#ffba00'
+    : configured === false
+      ? '#aaa'
+      : '#1faa6b'
+
   return (
     <span style={{
       width: size, height: size, borderRadius: '50%',
-      background: model.color, color: '#fff',
+      background: icon ? '#f0f2f7' : model.color,
+      color: '#fff',
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       fontWeight: 800, fontSize, position: 'relative',
       boxShadow: '0 0 0 2px #fff', flexShrink: 0,
     }}>
-      {model.glyph}
+      {icon
+        ? <img src={icon} alt={model.name} style={{ width: '78%', height: '78%', objectFit: 'contain', borderRadius: '50%' }} />
+        : model.glyph
+      }
       {status !== undefined && (
         <span style={{
-          position: 'absolute', right: -1, bottom: -1, width: 10, height: 10, borderRadius: '50%',
-          background: status === 'streaming' ? '#ffba00' : '#1faa6b',
+          position: 'absolute', right: -1, bottom: -1, width: 8, height: 8, borderRadius: '50%',
+          background: dotColor,
           border: '2px solid #fff',
         }} />
       )}
@@ -202,54 +277,63 @@ function ModelBadge({ model, status, size = 28, fontSize = 12 }: {
   )
 }
 
-function UserMsg({ text }: { text: string }) {
+function UserBubble({ text }: { text: string }) {
   return (
     <div style={{
-      alignSelf: 'flex-end', maxWidth: '88%',
-      padding: '10px 14px', borderRadius: '14px 14px 4px 14px',
+      alignSelf: 'flex-end', maxWidth: '90%',
+      padding: '8px 12px', borderRadius: '12px 12px 3px 12px',
       background: 'var(--accent)', color: '#fff',
-      fontSize: 13.5, lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-      boxShadow: '0 6px 14px -8px rgba(47,91,255,.55)',
+      fontSize: 12.5, lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
     }}>
       {text}
     </div>
   )
 }
 
-function AssistantMsg({ text, streaming, model }: { text: string; streaming: boolean; model: ModelInfo }) {
-  const copyText = () => navigator.clipboard.writeText(text)
+function AssistantBubble({ text, streaming }: { text: string; streaming: boolean }) {
+  const copy = () => navigator.clipboard.writeText(text)
   return (
     <div>
       <div style={{
-        alignSelf: 'flex-start', maxWidth: '94%',
-        color: 'var(--ink-2)', fontSize: 13.5, lineHeight: 1.65,
+        maxWidth: '96%', color: 'var(--ink-2)',
+        fontSize: 12.5, lineHeight: 1.65,
         whiteSpace: 'pre-wrap', wordBreak: 'break-word',
       }}>
         {text}
         {streaming && (
           <span style={{
-            display: 'inline-block', width: 7, height: 14, marginLeft: 2,
+            display: 'inline-block', width: 6, height: 13, marginLeft: 2,
             background: 'var(--ink)', verticalAlign: '-3px',
             animation: 'mar-blink 1s steps(2) infinite',
           }} />
         )}
       </div>
       {!streaming && text && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, color: 'var(--muted-2)', fontSize: 11.5 }}>
-          <button onClick={copyText} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--muted-2)', display: 'flex', alignItems: 'center', gap: 4 }}>
-            <IconCopy /> 复制
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 5, color: 'var(--muted-2)', fontSize: 10.5 }}>
+          <button onClick={copy} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--muted-2)', display: 'flex', alignItems: 'center', gap: 3 }}>
+            <IconCopy size={12} /> 复制
           </button>
-          <span>·</span>
-          <span style={{ fontFamily: 'var(--font-mono)' }}>{model.ctx}</span>
-          <span>·</span>
-          <span>{model.tag}</span>
         </div>
       )}
     </div>
   )
 }
 
-const iconBtnStyle: React.CSSProperties = {
-  width: 28, height: 28, borderRadius: 8, border: 'none', background: 'transparent',
-  color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+function IconBtn({ children, onClick, disabled, title }: {
+  children: React.ReactNode; onClick: () => void; disabled?: boolean; title?: string
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      style={{
+        width: 26, height: 26, borderRadius: 7, border: 'none', background: 'transparent',
+        color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        opacity: disabled ? 0.4 : 1,
+      }}
+    >
+      {children}
+    </button>
+  )
 }

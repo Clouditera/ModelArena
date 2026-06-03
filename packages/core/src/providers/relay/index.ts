@@ -1,6 +1,13 @@
 import type { Provider } from '../provider'
 import type { Message, ModelInfo, StreamChunk } from '../../types/index'
 
+// 可注入的 fetch（用于 Web 端走 Next.js 服务端代理绕过浏览器跨域）
+type Fetcher = (input: string, init: RequestInit) => Promise<Response>
+let _relayFetch: Fetcher = (input, init) => fetch(input, init)
+export function setRelayFetch(f: Fetcher | null) {
+  _relayFetch = f ?? ((input, init) => fetch(input, init))
+}
+
 export class RelayProvider implements Provider {
   readonly name = 'relay'
 
@@ -15,7 +22,7 @@ export class RelayProvider implements Provider {
   async chat(model: string, messages: Message[], signal?: AbortSignal): Promise<string> {
     let res: Response
     try {
-      res = await fetch(this.endpoint('/chat/completions'), {
+      res = await _relayFetch(this.endpoint('/chat/completions'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
         body: JSON.stringify({ model, messages, stream: false }),
@@ -42,7 +49,7 @@ export class RelayProvider implements Provider {
   async chatStream(model: string, messages: Message[], onChunk: (c: StreamChunk) => void, signal?: AbortSignal): Promise<void> {
     let res: Response
     try {
-      res = await fetch(this.endpoint('/chat/completions'), {
+      res = await _relayFetch(this.endpoint('/chat/completions'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
         body: JSON.stringify({ model, messages, stream: true }),

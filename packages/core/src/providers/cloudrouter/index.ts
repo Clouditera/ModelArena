@@ -4,6 +4,13 @@ import { RelayProvider } from '../relay/index'
 
 const BASE_URL = 'https://console.cloudrouter.online/v1'
 
+// 与 RelayProvider 共用同一注入点：Web 端通过 setRelayFetch 注入代理 fetch
+type Fetcher = (input: string, init: RequestInit) => Promise<Response>
+let _crFetch: Fetcher = (input, init) => fetch(input, init)
+export function setCloudRouterFetch(f: Fetcher | null) {
+  _crFetch = f ?? ((input, init) => fetch(input, init))
+}
+
 export const CLOUDROUTER_MODELS: ModelInfo[] = []
 
 export class CloudRouterProvider implements Provider {
@@ -18,7 +25,7 @@ export class CloudRouterProvider implements Provider {
   async listModelsAsync(): Promise<ModelInfo[]> {
     if (this.cachedModels) return this.cachedModels
     try {
-      const res = await fetch(`${BASE_URL}/models`, {
+      const res = await _crFetch(`${BASE_URL}/models`, {
         headers: { Authorization: `Bearer ${this.apiKey}` },
       })
       if (!res.ok) return []

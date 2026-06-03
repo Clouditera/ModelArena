@@ -23,6 +23,16 @@ export const WEB_MODELS: ModelInfo[] = [
     glyph: 'C',
   },
   {
+    id: 'web:deepseek',
+    name: 'DeepSeek (Web)',
+    provider: 'web',
+    vendor: 'DeepSeek Web',
+    tag: '免 Key · 需登录',
+    ctx: '?',
+    color: '#2b5ce6',
+    glyph: 'D',
+  },
+  {
     id: 'web:gemini',
     name: 'Gemini (Web)',
     provider: 'web',
@@ -65,12 +75,13 @@ export const WEB_MODELS: ModelInfo[] = [
   },
 ]
 
-export type WebModelId = 'web:chatgpt' | 'web:claude' | 'web:gemini' | 'web:glm' | 'web:kimi' | 'web:qwen'
+export type WebModelId = 'web:chatgpt' | 'web:claude' | 'web:deepseek' | 'web:gemini' | 'web:glm' | 'web:kimi' | 'web:qwen'
 
 // 每个 Web 模型需要登录的网址，用于提示用户
 export const WEB_LOGIN_URLS: Record<WebModelId, string> = {
   'web:chatgpt': 'https://chatgpt.com',
   'web:claude': 'https://claude.ai',
+  'web:deepseek': 'https://chat.deepseek.com',
   'web:gemini': 'https://gemini.google.com',
   'web:glm': 'https://chatglm.cn',
   'web:kimi': 'https://www.kimi.com',
@@ -145,6 +156,31 @@ export function getWebRequestConfig(modelId: WebModelId): WebRequestConfig {
             const d = JSON.parse(raw)
             if (d.type === 'completion') return { text: d.completion }
             if (d.type === 'message_stop') return { done: true }
+          } catch { /* skip */ }
+          return {}
+        },
+      }
+
+    case 'web:deepseek':
+      return {
+        loginCheckUrl: 'https://chat.deepseek.com/api/v0/users/current',
+        url: 'https://chat.deepseek.com/api/v0/chat/completions',
+        method: 'POST',
+        buildHeaders: () => ({
+          'Content-Type': 'application/json',
+          'Accept': 'text/event-stream',
+        }),
+        buildBody: (messages) => ({
+          model: 'deepseek_chat',
+          messages: messages.map(m => ({ role: m.role, content: m.content })),
+          stream: true,
+        }),
+        parseChunk: (raw) => {
+          if (raw === '[DONE]') return { done: true }
+          try {
+            const d = JSON.parse(raw)
+            const text = d.choices?.[0]?.delta?.content
+            if (typeof text === 'string') return { text }
           } catch { /* skip */ }
           return {}
         },
