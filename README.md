@@ -62,4 +62,4 @@ npm run dev:ext    # 产物在 packages/extension/.output/chrome-mv3
 
 ## API Key 配置
 
-访问 http://localhost:3000/settings，填写各厂商 API Key（本地加密存储，不经过任何服务器）。
+点击左下角“配置Key”，填写各厂商 API Key（本地加密存储，不经过任何服务器）。
