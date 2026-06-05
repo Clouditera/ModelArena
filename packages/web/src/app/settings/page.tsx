@@ -162,6 +162,29 @@ export default function SettingsPage() {
         <div style={{ maxWidth: 780, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 24 }}>
           <RelayPanel stations={stations} setStations={setStations} />
           <WebCookiesPanel cookies={webCookies} setCookies={setWebCookies} />
+
+          {/* 隐私政策页脚 */}
+          <div style={{
+            marginTop: 4, paddingTop: 18,
+            borderTop: '1px solid var(--line)',
+            fontSize: 12, color: 'var(--muted)', lineHeight: 1.6,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap',
+          }}>
+            <span>API Key、Cookie 与对话记录仅保存在本机浏览器中，不会上传至我们的服务器。</span>
+            <span style={{ display: 'inline-flex', gap: 8 }}>
+              <a href="https://github.com/Clouditera/ModelArena/blob/main/PRIVACY.md"
+                target="_blank" rel="noopener noreferrer"
+                style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 600 }}>
+                隐私政策
+              </a>
+              <span style={{ color: 'var(--line-2)' }}>·</span>
+              <a href="https://github.com/Clouditera/ModelArena/blob/main/PRIVACY.en.md"
+                target="_blank" rel="noopener noreferrer"
+                style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 600 }}>
+                Privacy Policy
+              </a>
+            </span>
+          </div>
         </div>
       </div>
     </div>

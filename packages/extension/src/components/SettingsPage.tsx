@@ -135,8 +135,39 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
       <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px 48px' }}>
         <div style={{ maxWidth: 780, margin: '0 auto' }}>
           <RelayPanel stations={stations} setStations={setStations} />
+          <PrivacyFooter />
         </div>
       </div>
+    </div>
+  )
+}
+
+/* ── 隐私政策页脚 ─────────────────────────────────────────── */
+
+const PRIVACY_URL_ZH = 'https://github.com/Clouditera/ModelArena/blob/main/PRIVACY.md'
+const PRIVACY_URL_EN = 'https://github.com/Clouditera/ModelArena/blob/main/PRIVACY.en.md'
+
+function PrivacyFooter() {
+  const linkStyle: React.CSSProperties = {
+    color: 'var(--accent)', textDecoration: 'none', fontWeight: 600,
+  }
+  return (
+    <div style={{
+      marginTop: 28, paddingTop: 16,
+      borderTop: '1px solid var(--line)',
+      fontSize: 12, color: 'var(--muted)', lineHeight: 1.6,
+      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap',
+    }}>
+      <span>API Key 与对话记录仅保存在本机浏览器中，不会上传至我们的服务器。</span>
+      <span style={{ display: 'inline-flex', gap: 8 }}>
+        <a href={PRIVACY_URL_ZH} target="_blank" rel="noopener noreferrer" style={linkStyle}>
+          隐私政策
+        </a>
+        <span style={{ color: 'var(--line-2)' }}>·</span>
+        <a href={PRIVACY_URL_EN} target="_blank" rel="noopener noreferrer" style={linkStyle}>
+          Privacy Policy
+        </a>
+      </span>
     </div>
   )
 }
