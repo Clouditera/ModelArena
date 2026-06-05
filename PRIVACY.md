@@ -92,6 +92,7 @@ Chrome 扩展为实现核心功能可能申请以下权限，仅用于对应用�
 
 - **运营主体**：北京云起无垠科技有限公司
 - **联系邮箱**：[KrautzNilceia@gmail.com](mailto:KrautzNilceia@gmail.com)
+- **代码仓库**：[https://github.com/Clouditera/ModelArena](https://github.com/Clouditera/ModelArena)
 
 如对本隐私政策有任何疑问，请通过上述邮箱与我们联系。
 

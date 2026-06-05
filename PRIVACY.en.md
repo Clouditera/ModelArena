@@ -92,6 +92,7 @@ We may update this policy from time to time. Material changes will be reflected 
 
 - **Operator**: 北京云起无垠科技有限公司
 - **Contact email**: [KrautzNilceia@gmail.com](mailto:KrautzNilceia@gmail.com)
+- **Repository**: [https://github.com/Clouditera/ModelArena](https://github.com/Clouditera/ModelArena)
 
 If you have any questions about this privacy policy, please contact us at the email above.
 
