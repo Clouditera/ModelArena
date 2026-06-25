@@ -53,29 +53,18 @@ export const WEB_MODELS: ModelInfo[] = [
     glyph: 'K',
   },
   {
-    id: 'web:qwen',
-    name: '通义千问 (Web)',
-    provider: 'web',
-    vendor: '阿里云 Web',
-    tag: '免 Key · 需登录',
-    ctx: '?',
-    color: '#ff6a00',
-    glyph: 'Q',
-  },
-  {
     id: 'web:glm',
     name: '智谱清言 (Web)',
     provider: 'web',
     vendor: '智谱 Web',
-    tag: '待实现',
+    tag: '免 Key',
     ctx: '?',
     color: '#1a6ef5',
     glyph: 'Z',
-    available: false,
   },
 ]
 
-export type WebModelId = 'web:chatgpt' | 'web:claude' | 'web:deepseek' | 'web:gemini' | 'web:glm' | 'web:kimi' | 'web:qwen'
+export type WebModelId = 'web:chatgpt' | 'web:claude' | 'web:deepseek' | 'web:gemini' | 'web:glm' | 'web:kimi'
 
 // 每个 Web 模型需要登录的网址，用于提示用户
 export const WEB_LOGIN_URLS: Record<WebModelId, string> = {
@@ -85,7 +74,6 @@ export const WEB_LOGIN_URLS: Record<WebModelId, string> = {
   'web:gemini': 'https://gemini.google.com',
   'web:glm': 'https://chatglm.cn',
   'web:kimi': 'https://www.kimi.com',
-  'web:qwen': 'https://chat.qwen.ai',
 }
 
 // 各 Web 模型的请求配置
@@ -254,32 +242,6 @@ export function getWebRequestConfig(modelId: WebModelId): WebRequestConfig {
             const d = JSON.parse(raw)
             if (d.event === 'cmpl' && d.text) return { text: d.text }
             if (d.event === 'all_done') return { done: true }
-          } catch { /* skip */ }
-          return {}
-        },
-      }
-
-    case 'web:qwen':
-      return {
-        loginCheckUrl: 'https://tongyi.aliyun.com/qianwen/api/user/current',
-        url: 'https://tongyi.aliyun.com/qianwen/api/chat/completions',
-        method: 'POST',
-        buildHeaders: () => ({
-          'Content-Type': 'application/json',
-          'Accept': 'text/event-stream',
-          'X-Platform': 'web',
-        }),
-        buildBody: (messages) => ({
-          model: 'qwen-max',
-          messages: messages.map(m => ({ role: m.role, content: m.content })),
-          stream: true,
-        }),
-        parseChunk: (raw) => {
-          if (raw === '[DONE]') return { done: true }
-          try {
-            const d = JSON.parse(raw)
-            const text = d.choices?.[0]?.delta?.content
-            if (typeof text === 'string') return { text }
           } catch { /* skip */ }
           return {}
         },

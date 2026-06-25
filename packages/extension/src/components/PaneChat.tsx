@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState, KeyboardEvent } from 'react'
 import ReactDOM from 'react-dom'
 import type { ModelInfo, Message } from '@model-arena/core'
 import { IconStop, IconRefresh, IconChevron, IconCopy } from './Icons'
@@ -25,15 +25,18 @@ interface Props {
   pane: Pane
   model: ModelInfo
   availableModels: ModelInfo[]
-  configured: boolean
+  configured?: boolean
   onChangeModel: (modelId: string) => void
   onStop: () => void
   onRetry: () => void
+  onSendToPane?: (text: string) => void
 }
 
-export default function PaneChat({ pane, model, availableModels, configured, onChangeModel, onStop, onRetry }: Props) {
+export default function PaneChat({ pane, model, availableModels, configured, onChangeModel, onStop, onRetry, onSendToPane }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 })
+  const [hover, setHover] = useState(false)
+  const [composerOpen, setComposerOpen] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
@@ -71,12 +74,15 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
   const hasContent = pane.messages.length > 0 || pane.streamingText !== undefined
 
   return (
-    <div style={{
-      display: 'flex', flexDirection: 'column', height: '100%',
-      background: 'linear-gradient(180deg, var(--pane-grad-1), var(--pane-grad-2))',
-      border: '1px solid var(--line-2)', borderRadius: 'var(--radius-pane)',
-      boxShadow: 'var(--shadow-soft)', overflow: 'hidden', position: 'relative',
-    }}>
+    <div
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        display: 'flex', flexDirection: 'column', height: '100%',
+        background: 'linear-gradient(180deg, var(--pane-grad-1), var(--pane-grad-2))',
+        border: '1px solid var(--line-2)', borderRadius: 'var(--radius-pane)',
+        boxShadow: 'var(--shadow-soft)', overflow: 'hidden', position: 'relative',
+      }}>
       {/* 面板头 */}
       <header style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -209,18 +215,116 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
           )
         })()}
       </div>
+
+      {/* 单独发送区：箭头 + 输入框 */}
+      {onSendToPane && pane.status !== 'streaming' && (
+        composerOpen
+          ? (
+            <PanePerComposer
+              onSend={(t) => { onSendToPane(t); setComposerOpen(false) }}
+              onClose={() => setComposerOpen(false)}
+            />
+          )
+          : hover && (
+            <button
+              onClick={() => setComposerOpen(true)}
+              title="单独发送消息给该模型"
+              style={{
+                position: 'absolute', left: '50%', bottom: 8, transform: 'translateX(-50%)',
+                width: 60, height: 22, padding: 0,
+                background: 'rgba(255,255,255,.95)', border: '1px solid var(--line-2)',
+                borderRadius: 8, cursor: 'pointer', color: 'var(--muted)',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                boxShadow: '0 4px 12px -6px rgba(15,22,38,.18)',
+                transition: 'background .15s, color .15s',
+                zIndex: 5,
+              }}
+              onMouseEnter={e => { e.currentTarget.style.color = 'var(--ink-2)'; e.currentTarget.style.background = '#fff' }}
+              onMouseLeave={e => { e.currentTarget.style.color = 'var(--muted)'; e.currentTarget.style.background = 'rgba(255,255,255,.95)' }}
+            >
+              <span style={{ display: 'inline-block', transform: 'rotate(180deg)' }}>
+                <IconChevron size={14} />
+              </span>
+            </button>
+          )
+      )}
+    </div>
+  )
+}
+
+function PanePerComposer({ onSend, onClose }: { onSend: (text: string) => void; onClose: () => void }) {
+  const [text, setText] = useState('')
+  const [focus, setFocus] = useState(false)
+  const ref = useRef<HTMLTextAreaElement>(null)
+
+  // 一行约 21px (fontSize 13.5 * lineHeight 1.55)；5 行 ≈ 105px
+  const MAX_HEIGHT = 105
+
+  const adjust = (el: HTMLTextAreaElement) => {
+    el.style.height = 'auto'
+    el.style.height = Math.min(el.scrollHeight, MAX_HEIGHT) + 'px'
+  }
+
+  useEffect(() => {
+    ref.current?.focus()
+  }, [])
+
+  const submit = () => {
+    const trimmed = text.trim()
+    if (!trimmed) return
+    onSend(trimmed)
+    setText('')
+    if (ref.current) ref.current.style.height = 'auto'
+  }
+
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      submit()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      onClose()
+    }
+  }
+
+  return (
+    <div style={{
+      borderTop: '1px solid var(--hairline)',
+      background: 'rgba(255,255,255,.7)', backdropFilter: 'blur(6px)',
+      padding: '8px 10px', flexShrink: 0,
+    }}>
+      <textarea
+        ref={ref}
+        value={text}
+        onChange={e => { setText(e.target.value); adjust(e.target) }}
+        onKeyDown={onKey}
+        onFocus={() => setFocus(true)}
+        onBlur={() => {
+          setFocus(false)
+          if (!text.trim()) onClose()
+        }}
+        rows={1}
+        placeholder="发送单独的消息…"
+        style={{
+          width: '100%', border: 'none', outline: 'none', resize: 'none',
+          fontFamily: 'inherit', fontSize: 13.5, lineHeight: 1.55,
+          background: 'transparent', color: 'var(--ink)',
+          minHeight: 22, maxHeight: MAX_HEIGHT, padding: '2px 0',
+          overflowY: 'auto',
+        }}
+      />
     </div>
   )
 }
 
 function getModelIcon(model: ModelInfo): string | null {
   const webMap: Record<string, string> = {
-    'web:chatgpt': iconChatGPT,
-    'web:claude':  iconClaude,
-    'web:gemini':  iconGemini,
-    'web:kimi':    iconKIMI,
-    'web:qwen':    iconQwen,
-    'web:glm':     iconGLM,
+    'web:chatgpt':  iconChatGPT,
+    'web:claude':   iconClaude,
+    'web:gemini':   iconGemini,
+    'web:kimi':     iconKIMI,
+    'web:glm':      iconGLM,
+    'web:deepseek': iconDeepSeek,
   }
   if (model.id in webMap) return webMap[model.id]
 

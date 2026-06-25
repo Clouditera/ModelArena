@@ -8,6 +8,10 @@ packages/web/.next/
 packages/web/out/
 packages/extension/.output/
 packages/extension/.wxt/
+.wxt/
+.wrangler/
+chrome-mv3/
+*.zip
 dist/
 
 # 环境变量

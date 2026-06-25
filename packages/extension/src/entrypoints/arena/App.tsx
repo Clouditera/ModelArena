@@ -7,6 +7,7 @@ import icon24 from '../../../public/icons/icon-24.svg'
 import PaneChat from '../../components/PaneChat'
 import MiniComposer from '../../components/MiniComposer'
 import SettingsPage from '../../components/SettingsPage'
+import SummaryModal, { SummaryFloatingButton } from '../../components/SummaryModal'
 import { IconPlus, IconLayout, IconGlobe, IconKey } from '../../components/Icons'
 import { initChromeStorage } from '../../chromeStorage'
 
@@ -70,11 +71,12 @@ export default function NewTabApp() {
   const {
     panes, layout, setLayout,
     availableModels, refreshModels, settings,
-    broadcast, stopAll, stopPane, retryPane, setPaneModel,
+    broadcast, stopAll, stopPane, retryPane, setPaneModel, sendToPane,
     newConversation, conversations, loadConversation, activeConversationId, deleteConversation,
   } = useArenaStore()
 
   const [view, setView] = useState<'arena' | 'settings'>('arena')
+  const [summaryOpen, setSummaryOpen] = useState(false)
 
   useEffect(() => { initChromeStorage() }, [])
   useEffect(() => { refreshModels() }, [settings])
@@ -279,6 +281,7 @@ export default function NewTabApp() {
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         {/* 模型面板网格 */}
         <div style={{
+          position: 'relative',
           flex: 1, minHeight: 0,
           display: 'grid', gap: 12, padding: '14px 18px 4px',
           gridTemplateColumns: `repeat(${grid.cols}, minmax(0,1fr))`,
@@ -294,8 +297,14 @@ export default function NewTabApp() {
               onChangeModel={mid => setPaneModel(pane.id, mid)}
               onStop={() => stopPane(pane.id)}
               onRetry={() => retryPane(pane.id)}
+              onSendToPane={(text) => sendToPane(pane.id, text)}
             />
           ))}
+          <SummaryFloatingButton
+            onClick={() => setSummaryOpen(true)}
+            active={summaryOpen}
+            busy={streaming}
+          />
         </div>
 
         <MiniComposer
@@ -305,6 +314,13 @@ export default function NewTabApp() {
           onStopAll={stopAll}
         />
       </div>
+
+      <SummaryModal
+        open={summaryOpen}
+        onClose={() => setSummaryOpen(false)}
+        panes={panes}
+        findModel={findModel}
+      />
     </div>
   )
 }

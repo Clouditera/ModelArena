@@ -1,0 +1,17 @@
+{
+  "name": "modelarena-summary-proxy",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "secret:zhipu": "wrangler secret put ZHIPU_API_KEY",
+    "secret:deepseek": "wrangler secret put DEEPSEEK_API_KEY",
+    "secret:qwen": "wrangler secret put QWEN_API_KEY"
+  },
+  "devDependencies": {
+    "wrangler": "^3.80.0",
+    "@cloudflare/workers-types": "^4.20240909.0",
+    "typescript": "^5.4.5"
+  }
+}

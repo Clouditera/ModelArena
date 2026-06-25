@@ -2,8 +2,8 @@ export default defineContentScript({
   matches: [
     'https://www.kimi.com/*',
     'https://kimi.com/*',
+    'https://kimi.moonshot.cn/*',
     'https://moonshot.cn/*',
-    'https://chatglm.cn/*',
   ],
   runAt: 'document_idle',
   main() {
@@ -16,17 +16,6 @@ export default defineContentScript({
         return true
       }
     })
-
-    // GLM stream relay: world:MAIN posts chunks via window.postMessage,
-    // content script (isolated world) relays them to background
-    if (location.hostname === 'chatglm.cn') {
-      window.addEventListener('message', (event) => {
-        if (event.source !== window) return
-        if (event.data?.type === 'GLM_STREAM_CHUNK') {
-          chrome.runtime.sendMessage(event.data).catch(() => {})
-        }
-      })
-    }
   },
 })
 

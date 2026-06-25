@@ -56,6 +56,7 @@ interface ArenaState {
   deleteConversation: (id: string) => void
 
   broadcast: (text: string) => Promise<void>
+  sendToPane: (paneId: string, text: string) => Promise<void>
   stopAll: () => void
   stopPane: (paneId: string) => void
   retryPane: (paneId: string) => void
@@ -383,6 +384,132 @@ export const useArenaStore = create<ArenaState>()(
             }))
           } else {
             // 新建对话记录
+            const conv: Conversation = {
+              id: crypto.randomUUID(), title,
+              models: finalPanes.map(p => p.modelId), sessions,
+              layout: finalState.layout,
+              createdAt: Date.now(), updatedAt: Date.now(),
+            }
+            set(s => ({
+              activeConversationId: conv.id,
+              conversations: [conv, ...s.conversations],
+            }))
+          }
+        }
+      },
+
+      sendToPane: async (paneId, text) => {
+        const { panes, settings } = get()
+        const targetPane = panes.find(p => p.id === paneId)
+        if (!targetPane) return
+
+        // 若已有 CR key 但模型列表尚未加载，先等加载
+        const hasCrKeys = Object.values(settings.cloudRouterKeys ?? {}).some(k => !!k)
+        if (hasCrKeys && !isCrModelsCached()) {
+          try {
+            const models = await listAvailableModelsAsync(settings, true)
+            set({ availableModels: models })
+          } catch { /* 加载失败不阻塞发送 */ }
+        }
+
+        const registry = buildRegistry(settings)
+        const userMsg: Message = { role: 'user', content: text }
+
+        set(s => ({
+          panes: s.panes.map(p =>
+            p.id === paneId
+              ? { ...p, messages: [...p.messages, userMsg], streamingText: '', status: 'streaming' as const, lastUser: text, error: undefined }
+              : p
+          )
+        }))
+
+        const pane = get().panes.find(p => p.id === paneId)!
+
+        const modelInfo = get().availableModels.find(m => m.id === pane.modelId)
+        if (modelInfo?.available === false) {
+          const errMsg = pane.modelId.startsWith('web:')
+            ? '待实现'
+            : `模型 ${pane.modelId} 未配置访问渠道信息，请在配置 Key → 配置页面完成或补全该模型的配置`
+          set(s => ({ panes: s.panes.map(p => p.id === paneId ? { ...p, status: 'error' as const, streamingText: undefined, error: errMsg } : p) }))
+          return
+        }
+
+        const resolved = resolveProvider(pane.modelId, registry, settings)
+        if (!resolved) {
+          let errMsg: string
+          if (settings.keyMode === 'relay' && settings.relayKeyMode !== 'per-vendor') {
+            errMsg = `模型 ${pane.modelId} 所在渠道未配置 API Key 或 Base URL，请在设置 → 访问渠道配置中补全该渠道的配置`
+          } else {
+            errMsg = `该模型所属厂商未配置 Key，请前往设置页添加对应厂商的 API Key`
+          }
+          set(s => ({ panes: s.panes.map(p => p.id === paneId ? { ...p, status: 'error' as const, streamingText: undefined, error: errMsg } : p) }))
+          return
+        }
+
+        const ac = new AbortController()
+        const controllers = new Map(get().abortControllers)
+        controllers.set(paneId, ac)
+        set({ abortControllers: controllers })
+
+        const messages = pane.messages
+        let accumulated = ''
+
+        try {
+          await resolved.provider.chatStream(
+            resolved.resolvedModelId,
+            messages,
+            (chunk) => {
+              if (chunk.done) {
+                if (chunk.error) {
+                  set(s => ({ panes: s.panes.map(p => p.id === paneId ? { ...p, status: 'error' as const, streamingText: undefined, error: chunk.error } : p) }))
+                  return
+                }
+                if (!accumulated) {
+                  const emptyErr = settings.keyMode === 'relay'
+                    ? `模型 ${pane.modelId} 未返回任何内容，请检查中转站是否支持该模型`
+                    : `模型 ${pane.modelId} 未返回任何内容，CloudRouter 当前分组可能不支持该模型，请尝试换用其他模型`
+                  set(s => ({ panes: s.panes.map(p => p.id === paneId ? { ...p, status: 'error' as const, streamingText: undefined, error: emptyErr } : p) }))
+                  return
+                }
+                set(s => ({
+                  panes: s.panes.map(p => {
+                    if (p.id !== paneId) return p
+                    return { ...p, messages: [...p.messages, { role: 'assistant' as const, content: accumulated }], streamingText: undefined, status: 'idle' as const }
+                  })
+                }))
+              } else {
+                accumulated += chunk.delta
+                set(s => ({
+                  panes: s.panes.map(p =>
+                    p.id === paneId ? { ...p, streamingText: accumulated } : p
+                  )
+                }))
+              }
+            },
+            ac.signal
+          )
+        } catch (err) {
+          const isUserAbort = (err as Error).name === 'AbortError' && ac.signal.aborted
+          if (!isUserAbort) {
+            set(s => ({ panes: s.panes.map(p => p.id === paneId ? { ...p, status: 'error' as const, streamingText: undefined, error: friendlyError(String(err), pane.modelId) } : p) }))
+          }
+        }
+
+        // 同步保存对话
+        const finalState = get()
+        const finalPanes = finalState.panes
+        const hasContent = finalPanes.some(p => p.messages.length > 0)
+        if (hasContent) {
+          const sessions: ModelSession[] = finalPanes.map(p => ({ modelId: p.modelId, messages: p.messages, isStreaming: false }))
+          const title = finalPanes.find(p => p.messages.length > 0)?.messages[0]?.content ?? '新对话'
+          const existingId = finalState.activeConversationId
+          if (existingId && finalState.conversations.find(c => c.id === existingId)) {
+            set(s => ({
+              conversations: s.conversations.map(c =>
+                c.id === existingId ? { ...c, sessions, updatedAt: Date.now() } : c
+              ),
+            }))
+          } else {
             const conv: Conversation = {
               id: crypto.randomUUID(), title,
               models: finalPanes.map(p => p.modelId), sessions,
