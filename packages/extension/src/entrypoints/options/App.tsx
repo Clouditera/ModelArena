@@ -286,13 +286,13 @@ export default function OptionsApp() {
                     <div>
                       <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL</div>
                       <input type="text" value={station.baseUrl ?? ''} onChange={e => updateStation(idx, { baseUrl: e.target.value })}
-                        placeholder="https://api.apiyi.com/v1"
+                        placeholder="https://console.cloudrouter.online/v1"
                         style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 9, border: '1px solid rgba(8,145,178,.35)', background: 'rgba(236,254,255,.3)', fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)', outline: 'none' }}
                       />
                     </div>
 
                     <KeyInput label="API Key" placeholder="sk-..." value={station.apiKey ?? ''}
-                      onChange={v => updateStation(idx, { apiKey: v })} docsUrl="https://api.apiyi.com/" docsLabel="获取" />
+                      onChange={v => updateStation(idx, { apiKey: v })} docsUrl="https://console.cloudrouter.online/" docsLabel="获取" />
 
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -346,7 +346,7 @@ export default function OptionsApp() {
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL（共用）</div>
                   <input type="text" value={stations[0]?.baseUrl ?? ''} onChange={e => updateStation(0, { baseUrl: e.target.value })}
-                    placeholder="https://api.apiyi.com/v1"
+                    placeholder="https://console.cloudrouter.online/v1"
                     style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 9, border: '1px solid rgba(99,102,241,.3)', background: 'rgba(238,242,255,.3)', fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)', outline: 'none' }}
                   />
                 </div>

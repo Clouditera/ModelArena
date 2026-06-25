@@ -6,3 +6,4 @@ compatibility_date = "2024-09-01"
 #   wrangler secret put ZHIPU_API_KEY
 #   wrangler secret put DEEPSEEK_API_KEY
 #   wrangler secret put QWEN_API_KEY
+#   wrangler secret put LINEAR_API_TOKEN

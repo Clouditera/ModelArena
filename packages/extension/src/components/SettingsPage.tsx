@@ -471,7 +471,7 @@ function ChannelCard({ idx, station, canDelete, sectionStyle, onUpdate, onRemove
             type="text"
             value={station.baseUrl ?? ''}
             onChange={e => onUpdate({ baseUrl: e.target.value })}
-            placeholder="https://api.apiyi.com/v1"
+            placeholder="https://console.cloudrouter.online/v1"
             style={{
               width: '100%', boxSizing: 'border-box',
               padding: '8px 10px', borderRadius: 9,
@@ -488,7 +488,7 @@ function ChannelCard({ idx, station, canDelete, sectionStyle, onUpdate, onRemove
             placeholder="sk-..."
             value={station.apiKey ?? ''}
             onChange={v => onUpdate({ apiKey: v })}
-            docsUrl="https://api.apiyi.com/"
+            docsUrl="https://console.cloudrouter.online/"
             docsLabel="获取"
           />
         </div>

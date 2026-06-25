@@ -8,7 +8,9 @@ import PaneChat from '../../components/PaneChat'
 import MiniComposer from '../../components/MiniComposer'
 import SettingsPage from '../../components/SettingsPage'
 import SummaryModal, { SummaryFloatingButton } from '../../components/SummaryModal'
+import FeedbackModal from '../../components/FeedbackModal'
 import { IconPlus, IconLayout, IconGlobe, IconKey } from '../../components/Icons'
+import iconFeedback from '../../../public/icons/feedback.svg'
 import { initChromeStorage } from '../../chromeStorage'
 
 registerWebProvider(new WebBridgeProvider())
@@ -77,6 +79,7 @@ export default function NewTabApp() {
 
   const [view, setView] = useState<'arena' | 'settings'>('arena')
   const [summaryOpen, setSummaryOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
 
   useEffect(() => { initChromeStorage() }, [])
   useEffect(() => { refreshModels() }, [settings])
@@ -260,13 +263,27 @@ export default function NewTabApp() {
         </div>
 
         {/* 左下角设置按钮 */}
-        <div style={{ padding: '10px 10px 14px', borderTop: '1px solid var(--hairline)' }}>
+        <div style={{ padding: '10px 10px 14px', borderTop: '1px solid var(--hairline)', display: 'flex', gap: 6 }}>
+          <button
+            onClick={() => setFeedbackOpen(true)}
+            className="sidebar-btn"
+            title="反馈建议"
+            style={{
+              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+              padding: '8px 10px', borderRadius: 9,
+              border: '1px solid var(--line-2)', background: '#fff',
+              color: 'var(--muted)', fontSize: 12.5, fontWeight: 500,
+              cursor: 'pointer', transition: 'all .15s',
+            }}
+          >
+            <img src={iconFeedback} alt="反馈" style={{ width: 14, height: 14 }} /> 反馈建议
+          </button>
           <button
             onClick={() => setView('settings')}
             className="sidebar-btn"
             style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-              width: '100%', padding: '8px 10px', borderRadius: 9,
+              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+              padding: '8px 10px', borderRadius: 9,
               border: '1px solid var(--line-2)', background: '#fff',
               color: 'var(--muted)', fontSize: 12.5, fontWeight: 500,
               cursor: 'pointer', transition: 'all .15s',
@@ -320,6 +337,12 @@ export default function NewTabApp() {
         onClose={() => setSummaryOpen(false)}
         panes={panes}
         findModel={findModel}
+      />
+
+      <FeedbackModal
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        extensionVersion={chrome.runtime?.getManifest?.()?.version}
       />
     </div>
   )
