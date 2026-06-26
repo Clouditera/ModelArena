@@ -20,35 +20,13 @@ ModelArena 的单一用途是**多模型并行对话对比**：用户在同一�
 
 ## 3. 主机权限（host_permissions）使用理由
 
-扩展声明的主机权限分为三类，全部用于"向 AI 服务发送对话请求并接收响应"这一核心功能：
+扩展声明的主机权限全部用于"向 AI 服务发送对话请求并接收响应"这一核心功能，分为三类：
 
-**① AI API 端点（API Key 直连模式）**
-用户在设置中填入对应厂商的 API Key 后，扩展将请求直接发送到下列官方 API 端点：
-- `https://api.openai.com/*`
-- `https://api.anthropic.com/*`
-- `https://generativelanguage.googleapis.com/*`
-- `https://api.deepseek.com/*`
-- `https://api.moonshot.cn/*`
-- `https://dashscope.aliyuncs.com/*`
-- `https://open.bigmodel.cn/*`
-- `https://api.minimaxi.com/*`
-- `https://api.cloudrouter.online/*` 与 `https://console.cloudrouter.online/*`（中转聚合服务）
+**① AI API 端点（API Key 直连模式）**：用户在设置中填入对应厂商的 API Key 后，扩展将请求直接发送到 OpenAI、Anthropic、Google Gemini、DeepSeek、Moonshot（Kimi）、阿里云百炼（通义千问）、智谱清言、MiniMax 以及 CloudRouter（中转聚合服务）的官方 API 端点。
 
-**② Web 直连模式所需域名（用户已登录账号的官方网页）**
-当用户选择"Web 直连"模式时，扩展通过用户在浏览器中已登录的会话向下列服务发送对话请求：
-- `https://chatgpt.com/*`、`https://chat.openai.com/*`
-- `https://claude.ai/*`
-- `https://gemini.google.com/*`
-- `https://www.kimi.com/*`、`https://kimi.com/*`、`https://kimi.moonshot.cn/*`、`https://moonshot.cn/*`
-- `https://tongyi.aliyun.com/*`、`https://chat.qwen.ai/*`
-- `https://chatglm.cn/*`
-- `https://chat.deepseek.com/*`
+**② Web 直连模式（用户已登录账号的官方网页）**：当用户选择"Web 直连"模式时，扩展通过用户在浏览器中已登录的会话向 ChatGPT、Claude、Gemini、Kimi、通义千问、智谱清言、DeepSeek 等官方网页发送对话请求。
 
-**③ 总结/反馈代理服务**
-- `https://model-summary.clouditera.online/*`
-- `https://modelarena-summary-proxy.kangkangli.workers.dev/*`
-
-上述两个域名是部署在 Cloudflare Workers 上的轻量代理：用户使用"总结"和"反馈建议"功能时，请求经此代理转发给智谱 GLM 模型（生成总结）/飞书机器人 + Linear（同步反馈）。代理仅做请求转发与必要的鉴权签名，不存储任何用户消息或 API Key。
+**③ 总结/反馈代理服务**：部署在 Cloudflare Workers 上的轻量代理（`model-summary.clouditera.online` 与 `modelarena-summary-proxy.kangkangli.workers.dev`），用于"总结"功能转发请求给智谱 GLM，以及"反馈建议"功能同步到飞书机器人和 Linear。代理仅做请求转发与必要的鉴权签名，不存储任何用户消息或 API Key。
 
 扩展不会访问或修改上述列表之外的任何网页。
 

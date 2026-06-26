@@ -17,10 +17,8 @@
 - 输入框最多展开 5 行，超过部分滚动；按 Enter 发送、Shift+Enter 换行、Esc 收起
 
 **🐛 反馈建议**
-- 左下角新增"反馈建议"按钮（与"配置 Key"并排各占一半）
+- 左下角新增"反馈建议"按钮
 - 弹窗支持纯文字反馈、拖拽/粘贴/上传图片（最多 6 张，单张 5MB）
-- 提交后自动同步至飞书机器人 + Linear issue 跟踪系统
-- 图片上传到 Linear CDN 后，issue 描述中内嵌 Markdown 图片，飞书消息附带可点击的图片链接
 
 ### 🔧 改进
 
@@ -32,7 +30,7 @@
 - 总结功能默认采用智谱 GLM-4-Flash（速度快、上下文 128K）
 
 **配置 Key 体验优化**
-- 中转站 Base URL 示例从 `apiyi.com` 更新为 CloudRouter（`https://console.cloudrouter.online/v1`），帮助用户更快上手国内主流中转聚合服务
+- 中转站 Base URL 示例从 `apiyi.com` 更新为 CloudRouter
 
 ### 🐞 修复
 
@@ -70,10 +68,8 @@
 - The composer grows up to 5 lines (scrolls beyond); Enter to send, Shift+Enter for newline, Esc to dismiss
 
 **🐛 Send Feedback**
-- New "Send Feedback" button on the bottom-left (paired with "Configure Keys")
+- New "Send Feedback" button on the bottom-left
 - Modal supports plain text + drag/paste/upload of up to 6 images (5MB each)
-- On submit, feedback is automatically delivered to a Feishu bot AND filed as a Linear issue
-- Images are uploaded to Linear's CDN and embedded as Markdown into the issue description; Feishu message includes clickable image URLs
 
 ### 🔧 Improvements
 
@@ -85,7 +81,7 @@
 - The Summary feature uses Zhipu GLM-4-Flash by default (fast, 128K context)
 
 **Configure Keys UX**
-- Relay-station Base URL placeholder switched from `apiyi.com` to CloudRouter (`https://console.cloudrouter.online/v1`) to better guide users toward a popular multi-vendor aggregator
+- Relay-station Base URL placeholder switched from `apiyi.com` to CloudRouter
 
 ### 🐞 Bug Fixes
 
