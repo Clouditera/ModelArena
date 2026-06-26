@@ -192,43 +192,10 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
         {/* 内容 */}
         <div style={{ padding: '14px 16px', overflowY: 'auto', flex: 1, minHeight: 0 }}>
           {status === 'success' ? (
-            <div style={{ fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.75 }}>
+            <div style={{ fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.75, textAlign: 'center' }}>
               <div style={{ fontSize: 32, marginBottom: 8 }}>🎉</div>
               <div style={{ fontWeight: 600, color: 'var(--ink)', marginBottom: 8 }}>反馈已提交</div>
-              <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-                飞书机器人：{result?.feishu?.ok ? '✅ 已发送' : '❌ 失败'}
-                {result?.feishu?.error && <span style={{ color: '#be123c' }}> — {result.feishu.error}</span>}
-                <br />
-                Linear issue：{result?.linear?.ok ? '✅ 已创建' : '❌ 失败'}
-                {result?.linear?.error && <span style={{ color: '#be123c' }}> — {result.linear.error}</span>}
-                {result?.imageUploads && result.imageUploads.length > 0 && (
-                  <>
-                    <br />
-                    图片：
-                    {result.imageUploads.filter(u => u.url).length}/{result.imageUploads.length} 张已上传
-                    {result.imageUploads.some(u => u.error) && (
-                      <details style={{ marginTop: 6 }}>
-                        <summary style={{ cursor: 'pointer', fontSize: 11.5 }}>查看上传失败原因</summary>
-                        <div style={{ marginTop: 4, padding: '6px 8px', background: '#fff5f5', borderRadius: 6, fontSize: 11, color: '#be123c' }}>
-                          {result.imageUploads
-                            .filter(u => u.error)
-                            .map((u, i) => <div key={i}>{u.name}: {u.error}</div>)}
-                        </div>
-                      </details>
-                    )}
-                  </>
-                )}
-              </div>
-              {result?.linear?.url && (
-                <div style={{ marginTop: 10 }}>
-                  <a href={result.linear.url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)', fontSize: 12.5 }}>
-                    查看 Linear issue →
-                  </a>
-                </div>
-              )}
-              <div style={{ marginTop: 12, fontSize: 11.5, color: 'var(--muted-2)' }}>
-                谢谢你的反馈！
-              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>谢谢你的反馈！</div>
             </div>
           ) : (
             <>
@@ -366,13 +333,6 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
             </>
           )}
         </div>
-
-        {/* 图片说明小字 */}
-        {status !== 'success' && (
-          <div style={{ padding: '0 16px 10px', fontSize: 11, color: 'var(--muted-2)' }}>
-            注：图片会上传到 Linear CDN 并嵌入 issue 描述；飞书消息内附图片链接
-          </div>
-        )}
       </div>
     </div>,
     document.body,

@@ -153,17 +153,19 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
 
       {/* 错误提示 */}
       {saveError && (
-        <div style={{
-          margin: '0 24px', marginTop: 12, padding: '10px 14px',
-          borderRadius: 9, background: '#fef2f2', border: '1px solid #fecaca',
-          color: '#b91c1c', fontSize: 12.5, lineHeight: 1.5,
-          display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10,
-        }}>
-          <span>⚠ {saveError}</span>
-          <button onClick={() => setSaveError(null)} style={{
-            border: 'none', background: 'transparent', color: '#b91c1c',
-            cursor: 'pointer', fontSize: 14, padding: 0, flexShrink: 0, lineHeight: 1,
-          }}>✕</button>
+        <div style={{ maxWidth: 780, margin: '12px auto 0', padding: '0 24px', width: '100%', boxSizing: 'border-box' }}>
+          <div style={{
+            padding: '10px 14px',
+            borderRadius: 9, background: '#fef2f2', border: '1px solid #fecaca',
+            color: '#b91c1c', fontSize: 12.5, lineHeight: 1.5,
+            display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10,
+          }}>
+            <span>⚠ {saveError}</span>
+            <button onClick={() => setSaveError(null)} style={{
+              border: 'none', background: 'transparent', color: '#b91c1c',
+              cursor: 'pointer', fontSize: 14, padding: 0, flexShrink: 0, lineHeight: 1,
+            }}>✕</button>
+          </div>
         </div>
       )}
 
