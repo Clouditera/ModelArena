@@ -200,6 +200,11 @@ export default function OptionsApp() {
         setSaveError(`「${channelName}」的 API Key 不能为空`)
         return
       }
+
+      if (!s.defaultModels || s.defaultModels.length === 0) {
+        setSaveError(`「${channelName}」至少需要选择一个模型`)
+        return
+      }
     }
 
     const newRelayVendorKeys: Partial<Record<ProviderName, string>> = { ...currentSettings.relayVendorKeys }

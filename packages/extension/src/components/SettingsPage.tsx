@@ -65,6 +65,12 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
         setSaveError(`「${channelName}」的 API Key 不能为空`)
         return
       }
+
+      // 至少选择一个模型
+      if (!s.defaultModels || s.defaultModels.length === 0) {
+        setSaveError(`「${channelName}」至少需要选择一个模型`)
+        return
+      }
     }
 
     // 2. 检查重复模型

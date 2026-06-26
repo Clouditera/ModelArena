@@ -347,12 +347,14 @@ function ModelBadge({ model, status, configured, size = 24, fontSize = 10 }: {
 }) {
   const icon = getModelIcon(model)
 
-  // 小圆点颜色：streaming=黄，configured=false=灰，否则绿
+  // 小圆点颜色：streaming=黄，error=红（已配置时上次对话失败），未配置=灰，否则绿
   const dotColor = status === 'streaming'
     ? '#ffba00'
-    : configured === false
-      ? '#aaa'
-      : '#1faa6b'
+    : status === 'error' && configured !== false
+      ? '#dc2626'
+      : configured === false
+        ? '#aaa'
+        : '#1faa6b'
 
   return (
     <span style={{
