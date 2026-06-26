@@ -124,6 +124,7 @@ export default function OptionsApp() {
   const [pickerIdx, setPickerIdx] = useState<number | null>(null)
   const [addLimitHint, setAddLimitHint] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const initialized = useRef(false)
 
   useEffect(() => { initChromeStorage() }, [])
@@ -176,6 +177,31 @@ export default function OptionsApp() {
   const handleSave = async () => {
     const currentSettings = useArenaStore.getState().settings
 
+    // 每个渠道的 Base URL 和 API Key 都不能为空，且 Base URL 必须是合法网址
+    for (let i = 0; i < stations.length; i++) {
+      const s = stations[i]
+      const channelName = `渠道${i + 1}`
+
+      const baseUrl = (s.baseUrl ?? '').trim()
+      if (!baseUrl) {
+        setSaveError(`「${channelName}」的 Base URL 不能为空`)
+        return
+      }
+      if (!isValidHttpUrl(baseUrl)) {
+        setSaveError(`「${channelName}」的 Base URL 格式不正确，应为类似 https://console.cloudrouter.online/v1 的网址`)
+        return
+      }
+
+      const apiKeyInput = (s.apiKey ?? '').trim()
+      const prevKey = currentSettings.relayStations?.[i]?.apiKey ?? currentSettings.relayApiKey ?? ''
+      const isMasked = apiKeyInput.startsWith('••••')
+      const hasKey = isMasked ? !!prevKey : apiKeyInput.length > 0
+      if (!hasKey) {
+        setSaveError(`「${channelName}」的 API Key 不能为空`)
+        return
+      }
+    }
+
     const newRelayVendorKeys: Partial<Record<ProviderName, string>> = { ...currentSettings.relayVendorKeys }
     for (const [k, v] of Object.entries(relayVendorKeys)) {
       const prov = k as ProviderName
@@ -206,8 +232,18 @@ export default function OptionsApp() {
     updateSettings(newSettings)
     await saveToChromeStorage(newSettings)
     refreshModels()
+    setSaveError(null)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
+  }
+
+  function isValidHttpUrl(url: string): boolean {
+    try {
+      const u = new URL(url)
+      return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname
+    } catch {
+      return false
+    }
   }
 
   const sectionStyle: React.CSSProperties = {
@@ -243,6 +279,21 @@ export default function OptionsApp() {
               {saved ? '已保存 ✓' : '保存配置'}
             </button>
           </div>
+
+          {saveError && (
+            <div style={{
+              marginBottom: 18, padding: '10px 14px',
+              borderRadius: 9, background: '#fef2f2', border: '1px solid #fecaca',
+              color: '#b91c1c', fontSize: 12.5, lineHeight: 1.5,
+              display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10,
+            }}>
+              <span>⚠ {saveError}</span>
+              <button onClick={() => setSaveError(null)} style={{
+                border: 'none', background: 'transparent', color: '#b91c1c',
+                cursor: 'pointer', fontSize: 14, lineHeight: 1, flexShrink: 0,
+              }}>×</button>
+            </div>
+          )}
 
           <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
 

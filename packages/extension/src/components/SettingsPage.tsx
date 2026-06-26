@@ -39,7 +39,35 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
   }, [settings])
 
   const handleSave = async () => {
-    // 检查重复模型
+    const currentSettings = useArenaStore.getState().settings
+
+    // 1. 每个渠道的 Base URL 和 API Key 都不能为空，且 Base URL 必须是合法网址
+    for (let i = 0; i < stations.length; i++) {
+      const s = stations[i]
+      const channelName = s.name || `渠道${i + 1}`
+
+      const baseUrl = (s.baseUrl ?? '').trim()
+      if (!baseUrl) {
+        setSaveError(`「${channelName}」的 Base URL 不能为空`)
+        return
+      }
+      if (!isValidHttpUrl(baseUrl)) {
+        setSaveError(`「${channelName}」的 Base URL 格式不正确，应为类似 https://console.cloudrouter.online/v1 的网址`)
+        return
+      }
+
+      // API Key 校验：用户新输入的值非空 OR 显示的是掩码且历史里有有效 key
+      const apiKeyInput = (s.apiKey ?? '').trim()
+      const prevKey = currentSettings.relayStations?.[i]?.apiKey ?? currentSettings.relayApiKey ?? ''
+      const isMasked = apiKeyInput.startsWith('••••')
+      const hasKey = isMasked ? !!prevKey : apiKeyInput.length > 0
+      if (!hasKey) {
+        setSaveError(`「${channelName}」的 API Key 不能为空`)
+        return
+      }
+    }
+
+    // 2. 检查重复模型
     const seen = new Map<string, string>()
     for (const s of stations) {
       const channelName = s.name || `渠道${stations.indexOf(s) + 1}`
@@ -51,8 +79,6 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
         seen.set(modelId, channelName)
       }
     }
-
-    const currentSettings = useArenaStore.getState().settings
 
     const savedStations: RelayStationConfig[] = stations.map((s, idx) => {
       const prev = currentSettings.relayStations?.[idx]
@@ -79,6 +105,16 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
     setSaveError(null)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
+  }
+
+  // Base URL 必须是合法 http/https URL
+  function isValidHttpUrl(url: string): boolean {
+    try {
+      const u = new URL(url)
+      return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname
+    } catch {
+      return false
+    }
   }
 
   return (
