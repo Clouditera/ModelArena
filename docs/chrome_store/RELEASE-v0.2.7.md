@@ -23,11 +23,11 @@
 ### 🔧 改进
 
 **云端代理增强稳定性**
-- DeepSeek、智谱清言（GLM）、千问 Web 直连改为通过 Cloudflare Worker 代理调用官方 API：
+- DeepSeek、智谱清言（GLM）、千问 Web 直连改为代理调用官方 API：
   - 不再依赖打开对应网页 / 登录
   - 不再依赖 Chrome host_permission 容易被吊销的脆弱机制
   - 流式响应直接透传，体验与直连无差异
-- 总结功能默认采用智谱 GLM-4-Flash（速度快、上下文 128K）
+- 增加总结功能
 
 **配置 Key 体验优化**
 - 中转站 Base URL 示例从 `apiyi.com` 更新为 CloudRouter
@@ -74,11 +74,11 @@
 ### 🔧 Improvements
 
 **Cloud Proxy Reliability**
-- Web-direct connection for DeepSeek, Zhipu (GLM), and Qwen now goes through a Cloudflare Worker that calls each vendor's official API:
+- Web-direct connection for DeepSeek, Zhipu (GLM), and Qwen now proxies to each vendor's official API:
   - No longer needs the corresponding web page open / logged in
   - No longer relies on Chrome's fragile host-permission revocation behaviour
   - Streaming responses are pass-through; user experience matches direct API calls
-- The Summary feature uses Zhipu GLM-4-Flash by default (fast, 128K context)
+- Added the Summary feature
 
 **Configure Keys UX**
 - Relay-station Base URL placeholder switched from `apiyi.com` to CloudRouter
