@@ -4,7 +4,7 @@ import ReactMarkdown from 'react-markdown'
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
 import type { ModelInfo, Message } from '@model-arena/core'
-import { IconCopy } from './Icons'
+import { IconCopy, IconCheck } from './Icons'
 import summaryClickedIcon from '../../public/icons/summary_clicked.svg'
 import summaryUnclickedIcon from '../../public/icons/summary_unclicked.svg'
 
@@ -415,9 +415,14 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
               disabled={status !== 'done' || !text}
               onClick={handleCopy}
               title="复制总结内容"
+              data-copied={copied ? 'true' : 'false'}
             >
-              <IconCopy size={13} />
-              <span style={{ fontSize: 12 }}>{copied ? '已复制' : '复制'}</span>
+              <span style={{ display: 'inline-flex', color: copied ? 'var(--accent)' : 'inherit', transition: 'color .18s ease' }}>
+                {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
+              </span>
+              <span style={{ fontSize: 12, color: copied ? 'var(--accent)' : 'inherit', transition: 'color .18s ease' }}>
+                {copied ? '已复制' : '复制'}
+              </span>
             </ToolButton>
             <ToolButton
               disabled={status !== 'done' || !text || exporting}

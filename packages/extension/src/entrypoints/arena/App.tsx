@@ -65,6 +65,7 @@ function isModelConfigured(model: ModelInfo, settings: AppSettings): boolean {
 
 const LAYOUT_GRIDS: Record<number, { cols: number; rows: number }> = {  1: { cols: 1, rows: 1 },
   2: { cols: 2, rows: 1 },
+  3: { cols: 3, rows: 1 },
   4: { cols: 2, rows: 2 },
   6: { cols: 3, rows: 2 },
 }
@@ -193,10 +194,10 @@ export default function NewTabApp() {
             opacity: activeConversationId ? 0.4 : 1,
             pointerEvents: activeConversationId ? 'none' : 'auto',
           }}>
-            {([1, 2, 4, 6] as const).map(n => (
+            {([1, 2, 3, 4, 6] as const).map(n => (
               <button
                 key={n}
-                title={['单列', '双列', '2×2', '2×3'][([1,2,4,6]).indexOf(n)]}
+                title={['单列', '双列', '三列', '2×2', '2×3'][([1,2,3,4,6]).indexOf(n)]}
                 onClick={() => setLayout(n)}
                 data-active={layout === n ? 'true' : 'false'}
                 className="layout-btn"

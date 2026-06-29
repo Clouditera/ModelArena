@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, KeyboardEvent } from 'react'
 import ReactDOM from 'react-dom'
 import type { ModelInfo, Message } from '@model-arena/core'
-import { IconStop, IconRefresh, IconChevron, IconCopy } from './Icons'
+import { IconStop, IconRefresh, IconChevron, IconCopy, IconCheck } from './Icons'
 import iconChatGPT from '../../public/icons/chatGPT.svg'
 import iconClaude from '../../public/icons/Claude.svg'
 import iconGemini from '../../public/icons/Gemini.svg'
@@ -394,7 +394,27 @@ function UserBubble({ text }: { text: string }) {
 }
 
 function AssistantBubble({ text, streaming, model }: { text: string; streaming: boolean; model: ModelInfo }) {
-  const copy = () => navigator.clipboard.writeText(text)
+  const [copied, setCopied] = useState(false)
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (copiedTimer.current) clearTimeout(copiedTimer.current) }, [])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0'
+      document.body.appendChild(ta)
+      ta.select()
+      try { document.execCommand('copy') } catch { /* ignore */ }
+      document.body.removeChild(ta)
+    }
+    setCopied(true)
+    if (copiedTimer.current) clearTimeout(copiedTimer.current)
+    copiedTimer.current = setTimeout(() => setCopied(false), 1500)
+  }
+
   return (
     <div>
       <div style={{
@@ -413,8 +433,21 @@ function AssistantBubble({ text, streaming, model }: { text: string; streaming: 
       </div>
       {!streaming && text && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 5, color: 'var(--muted-2)', fontSize: 10.5 }}>
-          <button onClick={copy} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--muted-2)', display: 'flex', alignItems: 'center', gap: 3 }}>
-            <IconCopy size={12} /> 复制
+          <button
+            onClick={copy}
+            aria-live="polite"
+            className={copied ? 'copy-btn copied' : 'copy-btn'}
+            style={{
+              background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+              color: copied ? 'var(--accent)' : 'var(--muted-2)',
+              display: 'inline-flex', alignItems: 'center', gap: 3,
+              transition: 'color .18s ease',
+            }}
+          >
+            <span className="copy-icon" style={{ display: 'inline-flex', transition: 'transform .18s ease' }}>
+              {copied ? <IconCheck size={12} /> : <IconCopy size={12} />}
+            </span>
+            <span>{copied ? '已复制' : '复制'}</span>
           </button>
         </div>
       )}

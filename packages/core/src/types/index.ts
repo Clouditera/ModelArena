@@ -47,7 +47,7 @@ export interface Conversation {
   title: string
   models: string[]
   sessions: ModelSession[]
-  layout: 1 | 2 | 4 | 6
+  layout: 1 | 2 | 3 | 4 | 6
   createdAt: number
   updatedAt: number
 }

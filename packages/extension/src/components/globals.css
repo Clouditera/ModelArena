@@ -72,12 +72,21 @@ a { color: inherit; }
 /* 滚动条美化 */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 9999px; }
+::-webkit-scrollbar-thumb { background: var(--muted-2); border-radius: 9999px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--muted-2); }
 
 /* 历史对话删除按钮 hover 显示 */
 .hist-item:hover .hist-del { opacity: 1 !important; }
 .hist-item:hover > button:first-child { background: #f3f4f6; }
+
+/* 复制按钮：点击瞬时回弹 + 切到已复制态时图标轻微弹起 */
+.copy-btn:active .copy-icon { transform: scale(0.85); }
+.copy-btn.copied .copy-icon { animation: mar-copy-pop .32s ease; }
+@keyframes mar-copy-pop {
+  0%   { transform: scale(0.6); opacity: 0.4; }
+  60%  { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
 
 /* 左侧边栏按钮 hover */
 .sidebar-btn:hover {

@@ -35,6 +35,14 @@ export function IconCopy({ size = 14 }: { size?: number }) {
   )
 }
 
+export function IconCheck({ size = 14 }: { size?: number }) {
+  return (
+    <svg {...s(size)} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 8.5l3.2 3.2L13 5" />
+    </svg>
+  )
+}
+
 export function IconChevron({ size = 14 }: { size?: number }) {
   return (
     <svg {...s(size)} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -87,18 +95,18 @@ export function IconKey({ size = 14 }: { size?: number }) {
 }
 
 export function IconLayout({ cols, rows = 1, size = 14 }: { cols: number; rows?: number; size?: number }) {
-  const gap = 1.5
-  const cellW = (14 - gap * (cols - 1)) / cols
-  const cellH = (14 - gap * (rows - 1)) / rows
-  const cells = Array.from({ length: cols * rows }, (_, i) => {
-    const col = i % cols
-    const row = Math.floor(i / cols)
-    return { x: col * (cellW + gap), y: row * (cellH + gap) }
-  })
+  const pad = 0.75
+  const inner = 14 - pad * 2
+  const cellW = inner / cols
+  const cellH = inner / rows
   return (
-    <svg {...s(size)} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.5}>
-      {cells.map(({ x, y }, i) => (
-        <rect key={i} x={x + 0.75} y={y + 0.75} width={cellW - 1.5} height={cellH - 1.5} rx={1} />
+    <svg {...s(size * 1.1)} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+      <rect x={pad} y={pad} width={inner} height={inner} rx={1.5} />
+      {Array.from({ length: cols - 1 }, (_, i) => (
+        <line key={`v${i}`} x1={pad + cellW * (i + 1)} y1={pad} x2={pad + cellW * (i + 1)} y2={pad + inner} />
+      ))}
+      {Array.from({ length: rows - 1 }, (_, i) => (
+        <line key={`h${i}`} x1={pad} y1={pad + cellH * (i + 1)} x2={pad + inner} y2={pad + cellH * (i + 1)} />
       ))}
     </svg>
   )

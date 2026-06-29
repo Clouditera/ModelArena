@@ -43,8 +43,8 @@ interface ArenaState {
   availableModels: ModelInfo[]
   refreshModels: () => void
 
-  layout: 1 | 2 | 4 | 6
-  setLayout: (n: 1 | 2 | 4 | 6) => void
+  layout: 1 | 2 | 3 | 4 | 6
+  setLayout: (n: 1 | 2 | 3 | 4 | 6) => void
 
   panes: Pane[]
   setPaneModel: (paneId: string, modelId: string) => void
@@ -70,7 +70,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   defaultModels: [],
 }
 
-const LAYOUT_COUNTS = { 1: 1, 2: 2, 4: 4, 6: 6 } as const
+const LAYOUT_COUNTS = { 1: 1, 2: 2, 3: 3, 4: 4, 6: 6 } as const
 
 // 旧模型 ID → 新模型 ID 的迁移映射
 const MODEL_ID_MIGRATION: Record<string, string> = {
