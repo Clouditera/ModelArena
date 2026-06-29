@@ -1,5 +1,27 @@
 import { defineConfig } from 'wxt'
 
+// Manifest V3 禁止远程托管代码。jspdf 的 `pdfobjectnewwindow` 输出模式
+// 在源码里硬编码了 `https://cdnjs.cloudflare.com/.../pdfobject.min.js`，
+// 即便我们只调用 output('blob') 也会被打包进 chunk，触发 Chrome 商店审核拒绝。
+// 顺带把 jspdf/pdfkit 源码里残留的 .js 出处注释 URL 一并抹除，避免未来扫描误判。
+function stripJsPdfRemoteCode() {
+  const REMOTE_JS_URL_RE = /https?:\/\/[^\s"'`<>]+\.(?:js|mjs|cjs)\b/g
+  const INTEGRITY_RE =
+    /sha512-4ze\/a9\/4jqu\+tX9dfOqJYSvyYd5M6qum\/3HpCLr\+\/Jqf0whc37VUbkpNGHR7\/8pSnCFw47T1fmIpwBV7UySh3g==/g
+  return {
+    name: 'strip-jspdf-remote-code',
+    apply: 'build' as const,
+    enforce: 'post' as const,
+    renderChunk(code: string) {
+      if (!REMOTE_JS_URL_RE.test(code) && !INTEGRITY_RE.test(code)) return null
+      REMOTE_JS_URL_RE.lastIndex = 0
+      INTEGRITY_RE.lastIndex = 0
+      const next = code.replace(REMOTE_JS_URL_RE, '').replace(INTEGRITY_RE, '')
+      return next === code ? null : { code: next, map: null }
+    },
+  }
+}
+
 export default defineConfig({
   srcDir: 'src',
   outDir: '../../',
@@ -64,5 +86,6 @@ export default defineConfig({
         '@model-arena/core': '../core/src/index.ts',
       },
     },
+    plugins: [stripJsPdfRemoteCode()],
   }),
 })
