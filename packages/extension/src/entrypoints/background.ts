@@ -139,7 +139,8 @@ async function handleGenericStream(
   })
 
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status} — 请先登录`)
+    console.error('[Web 直连] 请求失败', res.status)
+    throw new Error('请先在浏览器中打开并登录对应网站，然后重试')
   }
 
   const reader = res.body!.getReader()
@@ -197,11 +198,15 @@ async function handleClaudeStream(
   })
   if (!orgsRes.ok) {
     const body = await orgsRes.text().catch(() => '')
-    throw new Error(`未登录 Claude.ai (HTTP ${orgsRes.status})，请先访问 claude.ai 登录。详情：${body.slice(0, 200)}`)
+    console.error('[Claude] organizations 请求失败', orgsRes.status, body)
+    throw new Error('请先在浏览器中打开并登录 claude.ai，然后重试')
   }
   const orgs = await orgsRes.json()
   const orgId = Array.isArray(orgs) ? (orgs[0]?.uuid ?? orgs[0]?.id) : null
-  if (!orgId) throw new Error(`无法获取 Claude.ai 组织 ID，响应：${JSON.stringify(orgs).slice(0, 300)}`)
+  if (!orgId) {
+    console.error('[Claude] 无法解析组织 ID', orgs)
+    throw new Error('无法获取 Claude.ai 账号信息，请刷新 claude.ai 后重试')
+  }
 
   return handleClaudeStreamWithOrg(orgId, claudeHeaders, messages, signal, sendChunk)
 }
@@ -220,7 +225,10 @@ async function handleClaudeStreamWithOrg(
     body: JSON.stringify({ uuid: crypto.randomUUID(), name: '' }),
     credentials: 'include', signal,
   })
-  if (!convRes.ok) throw new Error(`无法创建 Claude.ai 会话 (HTTP ${convRes.status})`)
+  if (!convRes.ok) {
+    console.error('[Claude] 创建会话失败', convRes.status)
+    throw new Error('无法创建 Claude.ai 会话，请刷新 claude.ai 后重试')
+  }
   const conv = await convRes.json()
   const convId = conv.uuid
 
@@ -240,7 +248,10 @@ async function handleClaudeStreamWithOrg(
       credentials: 'include', signal,
     }
   )
-  if (!streamRes.ok) throw new Error(`Claude.ai 请求失败: HTTP ${streamRes.status}`)
+  if (!streamRes.ok) {
+    console.error('[Claude] 流式请求失败', streamRes.status)
+    throw new Error('Claude.ai 请求失败，请刷新 claude.ai 后重试')
+  }
 
   const reader = streamRes.body!.getReader()
   const decoder = new TextDecoder()
@@ -309,10 +320,11 @@ async function handleGeminiStream(
   })
 
   const result = results[0]?.result as ScriptResult | undefined
-  if (!result) throw new Error('Gemini: 执行脚本失败，请确认扩展有 scripting 权限')
+  if (!result) throw new Error('请刷新 gemini.google.com 页面后重试')
   if ('error' in result) {
-    if (result.error === 'auth_required') throw new Error('请先在浏览器中登录 gemini.google.com')
-    throw new Error(`Gemini 请求失败: ${result.error}`)
+    if (result.error === 'auth_required') throw new Error('请先在浏览器中打开并登录 gemini.google.com，然后重试')
+    console.error('[Gemini] 请求失败', result.error)
+    throw new Error('Gemini 请求失败，请刷新 gemini.google.com 后重试')
   }
 
   const lines = result.rawText.split('\n')
@@ -332,7 +344,7 @@ async function handleGeminiStream(
     } catch { continue }
   }
 
-  if (!text) throw new Error('Gemini: 无法解析响应，请检查 gemini.google.com 是否正常')
+  if (!text) throw new Error('Gemini 暂时无法响应，请刷新 gemini.google.com 后重试')
   sendChunk({ text })
   sendChunk({ done: true })
 }
@@ -361,9 +373,10 @@ async function handleGlmStream(
 
   if (!res.ok) {
     const txt = await res.text().catch(() => '')
-    throw new Error(`HTTP ${res.status}: ${txt.slice(0, 200)}`)
+    console.error('[GLM] 代理请求失败', res.status, txt)
+    throw new Error('智谱清言服务暂时不可用，请稍后重试')
   }
-  if (!res.body) throw new Error('响应体为空')
+  if (!res.body) throw new Error('智谱清言无响应，请稍后重试')
 
   const reader = res.body.getReader()
   const decoder = new TextDecoder('utf-8')
@@ -395,7 +408,7 @@ async function handleGlmStream(
     }
   }
 
-  if (!gotAny) throw new Error('未收到任何内容')
+  if (!gotAny) throw new Error('智谱清言未返回内容，请稍后重试')
   sendChunk({ done: true })
 }
 
@@ -437,12 +450,16 @@ async function handleKimiStream(
       await new Promise(r => setTimeout(r, 300))
       result = await tryMessage()
     } catch (e2) {
-      throw new Error(`Kimi: 无法注入页面脚本，请手动刷新 kimi.com 页面后重试。(${String(e2)})`)
+      console.error('[Kimi] 注入脚本失败', e2)
+      throw new Error('请刷新 kimi.com 页面后重试')
     }
   }
 
-  if (!result) throw new Error('Kimi: 内容脚本未返回结果，请刷新 kimi.com 页面后重试')
-  if ('error' in result) throw new Error(`Kimi 请求失败: ${result.error}`)
+  if (!result) throw new Error('请刷新 kimi.com 页面后重试')
+  if ('error' in result) {
+    console.error('[Kimi] 请求失败', result.error)
+    throw new Error(result.error || 'Kimi 请求失败，请刷新 kimi.com 后重试')
+  }
 
   sendChunk({ text: result.content })
   sendChunk({ done: true })
@@ -474,9 +491,10 @@ async function handleDeepseekStream(
 
   if (!res.ok) {
     const txt = await res.text().catch(() => '')
-    throw new Error(`HTTP ${res.status}: ${txt.slice(0, 200)}`)
+    console.error('[DeepSeek] 代理请求失败', res.status, txt)
+    throw new Error('DeepSeek 服务暂时不可用，请稍后重试')
   }
-  if (!res.body) throw new Error('响应体为空')
+  if (!res.body) throw new Error('DeepSeek 无响应，请稍后重试')
 
   const reader = res.body.getReader()
   const decoder = new TextDecoder('utf-8')
@@ -509,6 +527,6 @@ async function handleDeepseekStream(
     }
   }
 
-  if (!gotAny) throw new Error('未收到任何内容')
+  if (!gotAny) throw new Error('DeepSeek 未返回内容，请稍后重试')
   sendChunk({ done: true })
 }

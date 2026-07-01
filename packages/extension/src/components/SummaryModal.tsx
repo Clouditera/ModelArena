@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import ReactDOM from 'react-dom'
-import ReactMarkdown from 'react-markdown'
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
 import type { ModelInfo, Message } from '@model-arena/core'
 import { IconCopy, IconCheck } from './Icons'
+import Tooltip from './Tooltip'
+import MarkdownContent from './MarkdownContent'
 import summaryClickedIcon from '../../public/icons/summary_clicked.svg'
 import summaryUnclickedIcon from '../../public/icons/summary_unclicked.svg'
 
@@ -432,15 +433,17 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
               <IconPdf size={13} />
               <span style={{ fontSize: 12 }}>{exporting ? '导出中…' : '导出 PDF'}</span>
             </ToolButton>
-            <button
-              onClick={onClose}
-              title="关闭"
-              style={{
-                marginLeft: 4, width: 28, height: 28, borderRadius: 8,
-                border: 'none', background: 'transparent', color: 'var(--muted)',
-                cursor: 'pointer', fontSize: 18, lineHeight: 1,
-              }}
-            >×</button>
+            <Tooltip label="关闭" placement="bottom">
+              <button
+                onClick={onClose}
+                aria-label="关闭"
+                style={{
+                  marginLeft: 4, width: 28, height: 28, borderRadius: 8,
+                  border: 'none', background: 'transparent', color: 'var(--muted)',
+                  cursor: 'pointer', fontSize: 18, lineHeight: 1,
+                }}
+              >×</button>
+            </Tooltip>
           </div>
         </div>
 
@@ -472,25 +475,8 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
             </div>
           )}
           {text && (
-            <div className="mar-summary-md" style={{
-              fontSize: 13.5, lineHeight: 1.75, color: 'var(--ink-2)',
-              wordBreak: 'break-word',
-            }}>
-              <ReactMarkdown
-                components={{
-                  h1: ({ children }) => <div style={{ fontSize: 19, fontWeight: 700, margin: '14px 0 8px', color: 'var(--ink)' }}>{children}</div>,
-                  h2: ({ children }) => <div style={{ fontSize: 17, fontWeight: 700, margin: '12px 0 6px', color: 'var(--ink)' }}>{children}</div>,
-                  h3: ({ children }) => <div style={{ fontSize: 15.5, fontWeight: 700, margin: '10px 0 4px', color: 'var(--ink)' }}>{children}</div>,
-                  h4: ({ children }) => <div style={{ fontSize: 14.5, fontWeight: 700, margin: '8px 0 4px', color: 'var(--ink)' }}>{children}</div>,
-                  p:  ({ children }) => <p style={{ margin: '4px 0' }}>{children}</p>,
-                  ul: ({ children }) => <ul style={{ margin: '4px 0', paddingLeft: 20 }}>{children}</ul>,
-                  ol: ({ children }) => <ol style={{ margin: '4px 0', paddingLeft: 20 }}>{children}</ol>,
-                  li: ({ children }) => <li style={{ margin: '2px 0' }}>{children}</li>,
-                  strong: ({ children }) => <strong style={{ fontWeight: 700, color: 'var(--ink)' }}>{children}</strong>,
-                }}
-              >
-                {text}
-              </ReactMarkdown>
+            <div className="mar-summary-md" style={{ position: 'relative' }}>
+              <MarkdownContent text={text} fontSize={13.5} lineHeight={1.75} />
               {status === 'loading' && (
                 <span style={{
                   display: 'inline-block', width: 6, height: 13, marginLeft: 2,
@@ -522,27 +508,30 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
   )
 }
 
-function ToolButton({ children, onClick, disabled, title }: {
+function ToolButton({ children, onClick, disabled, title, ...rest }: {
   children: React.ReactNode; onClick: () => void; disabled?: boolean; title?: string
-}) {
+} & Record<string, any>) {
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 4,
-        padding: '5px 10px', borderRadius: 8,
-        border: '1px solid var(--line-2)',
-        background: disabled ? '#f5f6fa' : '#fff',
-        color: disabled ? 'var(--muted-2)' : 'var(--ink-2)',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        fontSize: 12, fontWeight: 500,
-        transition: 'background .15s',
-      }}
-    >
-      {children}
-    </button>
+    <Tooltip label={title ?? ''} placement="bottom" disabled={!title || disabled}>
+      <button
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={title}
+        {...rest}
+        style={{
+          display: 'inline-flex', alignItems: 'center', gap: 4,
+          padding: '5px 10px', borderRadius: 8,
+          border: '1px solid var(--line-2)',
+          background: disabled ? '#f5f6fa' : '#fff',
+          color: disabled ? 'var(--muted-2)' : 'var(--ink-2)',
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          fontSize: 12, fontWeight: 500,
+          transition: 'background .15s',
+        }}
+      >
+        {children}
+      </button>
+    </Tooltip>
   )
 }
 

@@ -4,6 +4,7 @@ import type { ProviderName, RelayStationConfig } from '@model-arena/core'
 import { initChromeStorage, saveToChromeStorage } from '../../chromeStorage'
 import icon24 from '../../../public/icons/icon-24.svg'
 import iconAdd from '../../../public/icons/添加.svg'
+import Tooltip from '../../components/Tooltip'
 
 const MAX_STATIONS = 3
 
@@ -315,13 +316,15 @@ export default function OptionsApp() {
                       目前只支持 {MAX_STATIONS} 个中转站
                     </span>
                   )}
-                  <button onClick={addStation} title="添加中转站" style={{
-                    border: 'none', background: 'transparent', cursor: 'pointer', padding: 2,
-                    display: 'flex', alignItems: 'center',
-                    opacity: stations.length >= MAX_STATIONS ? 0.35 : 1,
-                  }}>
-                    <img src={iconAdd} alt="添加" style={{ width: 18, height: 18 }} />
-                  </button>
+                  <Tooltip label="添加中转站" placement="left" disabled={stations.length >= MAX_STATIONS}>
+                    <button onClick={addStation} aria-label="添加中转站" style={{
+                      border: 'none', background: 'transparent', cursor: 'pointer', padding: 2,
+                      display: 'flex', alignItems: 'center',
+                      opacity: stations.length >= MAX_STATIONS ? 0.35 : 1,
+                    }}>
+                      <img src={iconAdd} alt="添加" style={{ width: 18, height: 18 }} />
+                    </button>
+                  </Tooltip>
                 </div>
               </div>
               <p style={{ margin: '0 0 12px', fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>一个 Key 路由所有模型，适合大多数中转站。</p>
@@ -332,10 +335,12 @@ export default function OptionsApp() {
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <span style={{ fontSize: 11.5, fontWeight: 700, color: '#0891b2' }}>中转站 {idx + 1}</span>
                       {stations.length > 1 && (
-                        <button onClick={() => removeStation(idx)} title="删除此中转站" style={{
-                          border: 'none', background: 'transparent', color: 'var(--muted-2)',
-                          cursor: 'pointer', fontSize: 13, padding: '0 2px', lineHeight: 1,
-                        }}>✕</button>
+                        <Tooltip label="删除此中转站" placement="left">
+                          <button onClick={() => removeStation(idx)} aria-label="删除此中转站" style={{
+                            border: 'none', background: 'transparent', color: 'var(--muted-2)',
+                            cursor: 'pointer', fontSize: 13, padding: '0 2px', lineHeight: 1,
+                          }}>✕</button>
+                        </Tooltip>
                       )}
                     </div>
 

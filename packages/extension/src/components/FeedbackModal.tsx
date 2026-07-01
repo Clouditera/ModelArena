@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import ReactDOM from 'react-dom'
 import { IconCopy } from './Icons'
+import Tooltip from './Tooltip'
 
 const FEEDBACK_URL =
   (import.meta as any).env?.VITE_SUMMARY_PROXY_URL
@@ -176,17 +177,19 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
           flexShrink: 0,
         }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>意见反馈</div>
-          <button
-            onClick={onClose}
-            disabled={status === 'submitting'}
-            title="关闭"
-            style={{
-              width: 28, height: 28, borderRadius: 8,
-              border: 'none', background: 'transparent', color: 'var(--muted)',
-              cursor: 'pointer', fontSize: 18, lineHeight: 1,
-              opacity: status === 'submitting' ? 0.4 : 1,
-            }}
-          >×</button>
+          <Tooltip label="关闭" placement="bottom" disabled={status === 'submitting'}>
+            <button
+              onClick={onClose}
+              disabled={status === 'submitting'}
+              aria-label="关闭"
+              style={{
+                width: 28, height: 28, borderRadius: 8,
+                border: 'none', background: 'transparent', color: 'var(--muted)',
+                cursor: 'pointer', fontSize: 18, lineHeight: 1,
+                opacity: status === 'submitting' ? 0.4 : 1,
+              }}
+            >×</button>
+          </Tooltip>
         </div>
 
         {/* 内容 */}
@@ -233,18 +236,24 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
                         alt={img.name}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
-                      <button
-                        onClick={() => removeImage(img.id)}
+                      <Tooltip
+                        label="移除"
+                        placement="top"
                         disabled={status === 'submitting'}
-                        title="移除"
-                        style={{
-                          position: 'absolute', top: 2, right: 2,
-                          width: 18, height: 18, borderRadius: '50%',
-                          border: 'none', background: 'rgba(15,22,38,.7)', color: '#fff',
-                          cursor: 'pointer', fontSize: 11, lineHeight: 1,
-                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                        }}
-                      >×</button>
+                        style={{ position: 'absolute', top: 2, right: 2 }}
+                      >
+                        <button
+                          onClick={() => removeImage(img.id)}
+                          disabled={status === 'submitting'}
+                          aria-label="移除"
+                          style={{
+                            width: 18, height: 18, borderRadius: '50%',
+                            border: 'none', background: 'rgba(15,22,38,.7)', color: '#fff',
+                            cursor: 'pointer', fontSize: 11, lineHeight: 1,
+                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                          }}
+                        >×</button>
+                      </Tooltip>
                     </div>
                   ))}
                 </div>

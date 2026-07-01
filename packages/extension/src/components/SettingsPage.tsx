@@ -3,6 +3,7 @@ import { useArenaStore } from '@model-arena/core'
 import type { RelayStationConfig } from '@model-arena/core'
 import { saveToChromeStorage } from '../chromeStorage'
 import { IconKey } from './Icons'
+import Tooltip from './Tooltip'
 import iconAdd from '../../public/icons/添加.svg'
 
 const MAX_STATIONS = 8
@@ -402,17 +403,19 @@ function RelayPanel({
                 目前只支持 {MAX_STATIONS} 个渠道
               </span>
             )}
-            <button
-              onClick={addStation}
-              title="添加渠道"
-              style={{
-                border: 'none', background: 'transparent',
-                cursor: 'pointer', padding: 2, display: 'flex', alignItems: 'center',
-                opacity: stations.length >= MAX_STATIONS ? 0.35 : 1,
-              }}
-            >
-              <img src={iconAdd} alt="添加" style={{ width: 18, height: 18 }} />
-            </button>
+            <Tooltip label="添加渠道" placement="left" disabled={stations.length >= MAX_STATIONS}>
+              <button
+                onClick={addStation}
+                aria-label="添加渠道"
+                style={{
+                  border: 'none', background: 'transparent',
+                  cursor: 'pointer', padding: 2, display: 'flex', alignItems: 'center',
+                  opacity: stations.length >= MAX_STATIONS ? 0.35 : 1,
+                }}
+              >
+                <img src={iconAdd} alt="添加" style={{ width: 18, height: 18 }} />
+              </button>
+            </Tooltip>
           </div>
         </div>
         <p style={descStyle}>单个模型在所有渠道中只能配置一次，请勿重复配置。</p>
@@ -482,28 +485,31 @@ function ChannelCard({ idx, station, canDelete, sectionStyle, onUpdate, onRemove
             }}
           />
         ) : (
-          <span
-            onClick={startEdit}
-            title="点击重命名"
-            style={{
-              fontSize: 12, fontWeight: 700, color: '#0891b2',
-              cursor: 'text', display: 'flex', alignItems: 'center', gap: 5,
-            }}
-          >
-            {station.name || defaultName}
-            <span style={{ fontSize: 10, opacity: 0.5, fontWeight: 400 }}>✎</span>
-          </span>
+          <Tooltip label="点击重命名" placement="right">
+            <span
+              onClick={startEdit}
+              style={{
+                fontSize: 12, fontWeight: 700, color: '#0891b2',
+                cursor: 'text', display: 'flex', alignItems: 'center', gap: 5,
+              }}
+            >
+              {station.name || defaultName}
+              <span style={{ fontSize: 10, opacity: 0.5, fontWeight: 400 }}>✎</span>
+            </span>
+          </Tooltip>
         )}
         {canDelete && (
-          <button
-            onClick={onRemove}
-            title="删除此渠道"
-            style={{
-              border: 'none', background: 'transparent',
-              color: 'var(--muted-2)', cursor: 'pointer',
-              fontSize: 13, padding: '0 2px', lineHeight: 1,
-            }}
-          >✕</button>
+          <Tooltip label="删除此渠道" placement="left">
+            <button
+              onClick={onRemove}
+              aria-label="删除此渠道"
+              style={{
+                border: 'none', background: 'transparent',
+                color: 'var(--muted-2)', cursor: 'pointer',
+                fontSize: 13, padding: '0 2px', lineHeight: 1,
+              }}
+            >✕</button>
+          </Tooltip>
         )}
       </div>
 

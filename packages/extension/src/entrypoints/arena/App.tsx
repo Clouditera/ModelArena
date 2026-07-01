@@ -9,6 +9,7 @@ import MiniComposer from '../../components/MiniComposer'
 import SettingsPage from '../../components/SettingsPage'
 import SummaryModal, { SummaryFloatingButton } from '../../components/SummaryModal'
 import FeedbackModal from '../../components/FeedbackModal'
+import Tooltip from '../../components/Tooltip'
 import { IconPlus, IconLayout, IconGlobe, IconKey } from '../../components/Icons'
 import iconFeedback from '../../../public/icons/feedback.svg'
 import { initChromeStorage } from '../../chromeStorage'
@@ -197,7 +198,6 @@ export default function NewTabApp() {
             {([1, 2, 3, 4, 6] as const).map(n => (
               <button
                 key={n}
-                title={['单列', '双列', '三列', '2×2', '2×3'][([1,2,3,4,6]).indexOf(n)]}
                 onClick={() => setLayout(n)}
                 data-active={layout === n ? 'true' : 'false'}
                 className="layout-btn"
@@ -229,56 +229,64 @@ export default function NewTabApp() {
               style={{ position: 'relative', display: 'flex', alignItems: 'center', marginBottom: 2 }}
               className="hist-item"
             >
-              <button
-                onClick={() => loadConversation(conv.id)}
-                style={{
-                  flex: 1, minWidth: 0, textAlign: 'left',
-                  padding: '7px 28px 7px 8px', borderRadius: 8, border: 'none',
-                  background: conv.id === activeConversationId ? 'var(--accent-soft)' : 'transparent',
-                  color: conv.id === activeConversationId ? 'var(--accent)' : 'var(--ink-2)',
-                  fontSize: 12, fontWeight: conv.id === activeConversationId ? 600 : 400,
-                  cursor: 'pointer',
-                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                }}
-                title={conv.title}
+              <Tooltip
+                label={conv.title || '新对话'}
+                placement="top"
+                maxWidth={240}
+                style={{ flex: 1, minWidth: 0, display: 'flex' }}
               >
-                {conv.title || '新对话'}
-              </button>
-              <button
-                onClick={e => { e.stopPropagation(); deleteConversation(conv.id) }}
-                title="删除"
-                className="hist-del"
-                style={{
-                  position: 'absolute', right: 4,
-                  width: 20, height: 20, borderRadius: 5, border: 'none',
-                  background: 'transparent', color: 'var(--muted-2)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  cursor: 'pointer', fontSize: 13, lineHeight: 1,
-                  opacity: 0, transition: 'opacity .15s',
-                }}
-              >
-                ×
-              </button>
+                <button
+                  onClick={() => loadConversation(conv.id)}
+                  style={{
+                    flex: 1, minWidth: 0, textAlign: 'left',
+                    padding: '7px 28px 7px 8px', borderRadius: 8, border: 'none',
+                    background: conv.id === activeConversationId ? 'var(--accent-soft)' : 'transparent',
+                    color: conv.id === activeConversationId ? 'var(--accent)' : 'var(--ink-2)',
+                    fontSize: 12, fontWeight: conv.id === activeConversationId ? 600 : 400,
+                    cursor: 'pointer',
+                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  }}
+                >
+                  {conv.title || '新对话'}
+                </button>
+              </Tooltip>
+              <Tooltip label="删除" placement="top" style={{ position: 'absolute', right: 4 }}>
+                <button
+                  onClick={e => { e.stopPropagation(); deleteConversation(conv.id) }}
+                  className="hist-del"
+                  style={{
+                    width: 20, height: 20, borderRadius: 5, border: 'none',
+                    background: 'transparent', color: 'var(--muted-2)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    cursor: 'pointer', fontSize: 13, lineHeight: 1,
+                    opacity: 0, transition: 'opacity .15s',
+                  }}
+                >
+                  ×
+                </button>
+              </Tooltip>
             </div>
           ))}
         </div>
 
         {/* 左下角设置按钮 */}
         <div style={{ padding: '10px 10px 14px', borderTop: '1px solid var(--hairline)', display: 'flex', gap: 6 }}>
-          <button
-            onClick={() => setFeedbackOpen(true)}
-            className="sidebar-btn"
-            title="反馈建议"
-            style={{
-              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-              padding: '8px 10px', borderRadius: 9,
-              border: '1px solid var(--line-2)', background: '#fff',
-              color: 'var(--muted)', fontSize: 12.5, fontWeight: 500,
-              cursor: 'pointer', transition: 'all .15s',
-            }}
-          >
-            <img src={iconFeedback} alt="反馈" style={{ width: 14, height: 14 }} /> 反馈建议
-          </button>
+          <Tooltip label="反馈" placement="top" style={{ flex: 1, display: 'flex' }}>
+            <button
+              onClick={() => setFeedbackOpen(true)}
+              className="sidebar-btn"
+              style={{
+                flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                padding: '8px 10px', borderRadius: 9,
+                border: '1px solid var(--line-2)', background: '#fff',
+                color: 'var(--muted)', fontSize: 12.5, fontWeight: 500,
+                cursor: 'pointer', transition: 'all .15s',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <img src={iconFeedback} alt="反馈" style={{ width: 14, height: 14 }} /> 反馈
+            </button>
+          </Tooltip>
           <button
             onClick={() => setView('settings')}
             className="sidebar-btn"
@@ -288,6 +296,7 @@ export default function NewTabApp() {
               border: '1px solid var(--line-2)', background: '#fff',
               color: 'var(--muted)', fontSize: 12.5, fontWeight: 500,
               cursor: 'pointer', transition: 'all .15s',
+              whiteSpace: 'nowrap',
             }}
           >
             <IconKey size={14} /> 配置 Key

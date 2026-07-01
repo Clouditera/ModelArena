@@ -1,5 +1,6 @@
 import React, { useRef, useState, KeyboardEvent } from 'react'
 import { IconSend, IconStop } from './Icons'
+import Tooltip from './Tooltip'
 
 interface Props {
   paneCount: number
@@ -62,23 +63,27 @@ export default function MiniComposer({ paneCount, streaming, onSend, onStopAll }
           }}
         />
         {streaming ? (
-          <button onClick={onStopAll} title="停止全部" style={{
-            width: 32, height: 32, borderRadius: 10, border: 'none',
-            background: '#d97706', color: '#fff',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-          }}>
-            <IconStop size={14} />
-          </button>
+          <Tooltip label="停止全部" placement="top">
+            <button onClick={onStopAll} style={{
+              width: 32, height: 32, borderRadius: 10, border: 'none',
+              background: '#d97706', color: '#fff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+            }}>
+              <IconStop size={14} />
+            </button>
+          </Tooltip>
         ) : (
-          <button onClick={submit} disabled={!text.trim()} title="发送" style={{
-            width: 32, height: 32, borderRadius: 10, border: 'none',
-            background: text.trim() ? 'var(--ink)' : '#e5e7ee',
-            color: text.trim() ? '#fff' : 'var(--muted-2)',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            transition: 'background .15s', flexShrink: 0,
-          }}>
-            <IconSend size={14} />
-          </button>
+          <Tooltip label="发送" placement="top" disabled={!text.trim()}>
+            <button onClick={submit} disabled={!text.trim()} style={{
+              width: 32, height: 32, borderRadius: 10, border: 'none',
+              background: text.trim() ? 'var(--ink)' : '#e5e7ee',
+              color: text.trim() ? '#fff' : 'var(--muted-2)',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              transition: 'background .15s', flexShrink: 0,
+            }}>
+              <IconSend size={14} />
+            </button>
+          </Tooltip>
         )}
       </div>
     </div>

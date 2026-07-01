@@ -54,11 +54,15 @@ async function handleKimiRequest(userPrompt: string): Promise<{ content: string 
   })
   if (!convResp.ok) {
     const t = await convResp.text().catch(() => '')
-    return { error: `创建会话失败 HTTP ${convResp.status}，请确认已登录 kimi.com。${t.slice(0, 80)}` }
+    console.error('[Kimi] 创建会话失败', convResp.status, t)
+    return { error: '请先在浏览器中打开并登录 kimi.com，然后重试' }
   }
   const convData = await convResp.json()
   const convId: string = convData?.id ?? convData?.conv_id ?? ''
-  if (!convId) return { error: `无法获取会话 ID，响应：${JSON.stringify(convData).slice(0, 80)}` }
+  if (!convId) {
+    console.error('[Kimi] 无法解析会话 ID', convData)
+    return { error: '无法获取 Kimi 会话，请刷新 kimi.com 后重试' }
+  }
 
   const streamResp = await fetch(`/api/chat/${convId}/completion/stream`, {
     method: 'POST', credentials: 'include', headers,
@@ -70,7 +74,8 @@ async function handleKimiRequest(userPrompt: string): Promise<{ content: string 
   })
   if (!streamResp.ok) {
     const t = await streamResp.text().catch(() => '')
-    return { error: `流式请求失败 HTTP ${streamResp.status}。${t.slice(0, 80)}` }
+    console.error('[Kimi] 流式请求失败', streamResp.status, t)
+    return { error: 'Kimi 请求失败，请刷新 kimi.com 后重试' }
   }
 
   let content = ''

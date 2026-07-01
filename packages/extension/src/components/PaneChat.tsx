@@ -1,7 +1,9 @@
-import React, { useEffect, useRef, useState, KeyboardEvent } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState, KeyboardEvent } from 'react'
 import ReactDOM from 'react-dom'
 import type { ModelInfo, Message } from '@model-arena/core'
 import { IconStop, IconRefresh, IconChevron, IconCopy, IconCheck } from './Icons'
+import Tooltip from './Tooltip'
+import MarkdownContent from './MarkdownContent'
 import iconChatGPT from '../../public/icons/chatGPT.svg'
 import iconClaude from '../../public/icons/Claude.svg'
 import iconGemini from '../../public/icons/Gemini.svg'
@@ -37,14 +39,44 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 })
   const [hover, setHover] = useState(false)
   const [composerOpen, setComposerOpen] = useState(false)
+  const [copiedAll, setCopiedAll] = useState(false)
+  const copiedAllTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  // 用户是否"粘在底部"：粘底才自动跟随流式内容；一旦手动往上滚就停止跟随，回到底部则恢复
+  const stickToBottomRef = useRef(true)
+  const prevMsgLenRef = useRef(pane.messages.length)
 
-  useEffect(() => {
-    if (bodyRef.current) {
-      bodyRef.current.scrollTop = bodyRef.current.scrollHeight
+  const SCROLL_STICK_THRESHOLD = 24
+
+  const handleBodyScroll = () => {
+    const el = bodyRef.current
+    if (!el) return
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight
+    stickToBottomRef.current = distance < SCROLL_STICK_THRESHOLD
+  }
+
+  useLayoutEffect(() => {
+    const el = bodyRef.current
+    if (!el) return
+    const prevLen = prevMsgLenRef.current
+    const currLen = pane.messages.length
+    const delta = currLen - prevLen
+    prevMsgLenRef.current = currLen
+
+    // 长度跳变（切换会话/清空/加载历史）：无条件回到底部并恢复粘底
+    if (delta < 0 || delta > 1) {
+      stickToBottomRef.current = true
+      el.scrollTop = el.scrollHeight
+      return
+    }
+    // 正常追加（+0 流式片段 / +1 push 消息）时只在粘底状态下才跟随
+    if (stickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight
     }
   }, [pane.messages.length, pane.streamingText])
+
+  useEffect(() => () => { if (copiedAllTimer.current) clearTimeout(copiedAllTimer.current) }, [])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -72,6 +104,35 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
       }, {})
 
   const hasContent = pane.messages.length > 0 || pane.streamingText !== undefined
+
+  const copyAll = async () => {
+    // 拼接完整对话（含流式尚未定稿的内容），按角色分节
+    const parts: string[] = []
+    for (const m of pane.messages) {
+      const label = m.role === 'user' ? '你' : model.name
+      parts.push(`【${label}】\n${m.content}`)
+    }
+    if (pane.streamingText) {
+      parts.push(`【${model.name}】\n${pane.streamingText}`)
+    }
+    const text = parts.join('\n\n----------\n\n')
+    if (!text.trim()) return
+
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0'
+      document.body.appendChild(ta)
+      ta.select()
+      try { document.execCommand('copy') } catch { /* ignore */ }
+      document.body.removeChild(ta)
+    }
+    setCopiedAll(true)
+    if (copiedAllTimer.current) clearTimeout(copiedAllTimer.current)
+    copiedAllTimer.current = setTimeout(() => setCopiedAll(false), 1500)
+  }
 
   return (
     <div
@@ -105,6 +166,9 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <IconBtn onClick={copyAll} disabled={!hasContent} title="复制全部对话">
+            {copiedAll ? <IconCheck size={13} /> : <IconCopy size={13} />}
+          </IconBtn>
           {pane.status === 'streaming' && (
             <IconBtn onClick={onStop} title="停止"><IconStop size={13} /></IconBtn>
           )}
@@ -154,9 +218,11 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
                         </div>
                       </div>
                       {m.ctx !== '?' && (
-                        <span title="上下文窗口大小，单次对话最大 token 数量" style={{ fontSize: 9.5, padding: '1px 5px', borderRadius: 999, background: '#f0f2f7', color: 'var(--muted)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
-                          {m.ctx}
-                        </span>
+                        <Tooltip label="上下文窗口大小，单次对话最大 token 数量" placement="left" maxWidth={200}>
+                          <span style={{ fontSize: 9.5, padding: '1px 5px', borderRadius: 999, background: '#f0f2f7', color: 'var(--muted)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
+                            {m.ctx}
+                          </span>
+                        </Tooltip>
                       )}
                     </div>
                   )
@@ -174,7 +240,7 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
       </header>
 
       {/* 消息体 */}
-      <div ref={bodyRef} style={{
+      <div ref={bodyRef} onScroll={handleBodyScroll} style={{
         flex: 1, overflowY: 'auto', padding: '12px 12px 10px',
         display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0,
       }}>
@@ -226,26 +292,32 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
             />
           )
           : hover && (
-            <button
-              onClick={() => setComposerOpen(true)}
-              title="单独发送消息给该模型"
+            <Tooltip
+              label="单独发送消息给该模型"
+              placement="top"
               style={{
                 position: 'absolute', left: '50%', bottom: 8, transform: 'translateX(-50%)',
-                width: 60, height: 22, padding: 0,
-                background: 'rgba(255,255,255,.95)', border: '1px solid var(--line-2)',
-                borderRadius: 8, cursor: 'pointer', color: 'var(--muted)',
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                boxShadow: '0 4px 12px -6px rgba(15,22,38,.18)',
-                transition: 'background .15s, color .15s',
                 zIndex: 5,
               }}
-              onMouseEnter={e => { e.currentTarget.style.color = 'var(--ink-2)'; e.currentTarget.style.background = '#fff' }}
-              onMouseLeave={e => { e.currentTarget.style.color = 'var(--muted)'; e.currentTarget.style.background = 'rgba(255,255,255,.95)' }}
             >
-              <span style={{ display: 'inline-block', transform: 'rotate(180deg)' }}>
-                <IconChevron size={14} />
-              </span>
-            </button>
+              <button
+                onClick={() => setComposerOpen(true)}
+                style={{
+                  width: 60, height: 22, padding: 0,
+                  background: 'rgba(255,255,255,.95)', border: '1px solid var(--line-2)',
+                  borderRadius: 8, cursor: 'pointer', color: 'var(--muted)',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  boxShadow: '0 4px 12px -6px rgba(15,22,38,.18)',
+                  transition: 'background .15s, color .15s',
+                }}
+                onMouseEnter={e => { e.currentTarget.style.color = 'var(--ink-2)'; e.currentTarget.style.background = '#fff' }}
+                onMouseLeave={e => { e.currentTarget.style.color = 'var(--muted)'; e.currentTarget.style.background = 'rgba(255,255,255,.95)' }}
+              >
+                <span style={{ display: 'inline-block', transform: 'rotate(180deg)' }}>
+                  <IconChevron size={14} />
+                </span>
+              </button>
+            </Tooltip>
           )
       )}
     </div>
@@ -417,12 +489,13 @@ function AssistantBubble({ text, streaming, model }: { text: string; streaming: 
 
   return (
     <div>
-      <div style={{
-        maxWidth: '96%', color: 'var(--ink-2)',
-        fontSize: 12.5, lineHeight: 1.65,
-        whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-      }}>
-        {text}
+      <div style={{ maxWidth: '96%' }}>
+        <MarkdownContent
+          text={text}
+          fontSize={12.5}
+          lineHeight={1.65}
+          color="var(--ink-2)"
+        />
         {streaming && (
           <span style={{
             display: 'inline-block', width: 6, height: 13, marginLeft: 2,
@@ -433,22 +506,24 @@ function AssistantBubble({ text, streaming, model }: { text: string; streaming: 
       </div>
       {!streaming && text && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 5, color: 'var(--muted-2)', fontSize: 10.5 }}>
-          <button
-            onClick={copy}
-            aria-live="polite"
-            className={copied ? 'copy-btn copied' : 'copy-btn'}
-            style={{
-              background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-              color: copied ? 'var(--accent)' : 'var(--muted-2)',
-              display: 'inline-flex', alignItems: 'center', gap: 3,
-              transition: 'color .18s ease',
-            }}
-          >
-            <span className="copy-icon" style={{ display: 'inline-flex', transition: 'transform .18s ease' }}>
-              {copied ? <IconCheck size={12} /> : <IconCopy size={12} />}
-            </span>
-            <span>{copied ? '已复制' : '复制'}</span>
-          </button>
+          <Tooltip label="复制最近对话" placement="top">
+            <button
+              onClick={copy}
+              aria-live="polite"
+              className={copied ? 'copy-btn copied' : 'copy-btn'}
+              style={{
+                background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+                color: copied ? 'var(--accent)' : 'var(--muted-2)',
+                display: 'inline-flex', alignItems: 'center', gap: 3,
+                transition: 'color .18s ease',
+              }}
+            >
+              <span className="copy-icon" style={{ display: 'inline-flex', transition: 'transform .18s ease' }}>
+                {copied ? <IconCheck size={12} /> : <IconCopy size={12} />}
+              </span>
+              <span>{copied ? '已复制' : '复制'}</span>
+            </button>
+          </Tooltip>
         </div>
       )}
     </div>
@@ -459,17 +534,19 @@ function IconBtn({ children, onClick, disabled, title }: {
   children: React.ReactNode; onClick: () => void; disabled?: boolean; title?: string
 }) {
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      style={{
-        width: 26, height: 26, borderRadius: 7, border: 'none', background: 'transparent',
-        color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        opacity: disabled ? 0.4 : 1,
-      }}
-    >
-      {children}
-    </button>
+    <Tooltip label={title ?? ''} placement="bottom" disabled={!title || disabled}>
+      <button
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={title}
+        style={{
+          width: 26, height: 26, borderRadius: 7, border: 'none', background: 'transparent',
+          color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          opacity: disabled ? 0.4 : 1,
+        }}
+      >
+        {children}
+      </button>
+    </Tooltip>
   )
 }

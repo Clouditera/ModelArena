@@ -201,7 +201,10 @@ async function handleClaude(
       signal,
     }
   )
-  if (!streamRes.ok) throw new Error(`Claude.ai 请求失败: HTTP ${streamRes.status}`)
+  if (!streamRes.ok) {
+    console.error('[Claude] 流式请求失败', streamRes.status)
+    throw new Error('Claude.ai 请求失败，请刷新 claude.ai 后重试')
+  }
 
   const reader = streamRes.body!.getReader()
   const decoder = new TextDecoder()
@@ -271,7 +274,8 @@ export async function POST(req: NextRequest) {
           })
 
           if (!res.ok) {
-            throw new Error(`HTTP ${res.status} — 请先在浏览器登录对应网站`)
+            console.error('[Web 直连] 请求失败', res.status)
+            throw new Error('请先在浏览器中打开并登录对应网站，然后重试')
           }
 
           const reader = res.body!.getReader()

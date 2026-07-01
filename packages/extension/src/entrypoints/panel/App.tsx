@@ -9,6 +9,7 @@ import { initChromeStorage } from '../../chromeStorage'
 
 registerWebProvider(new WebBridgeProvider())
 import { IconPlus, IconSettings, IconLayout } from '../../components/Icons'
+import Tooltip from '../../components/Tooltip'
 
 // Side Panel 最多支持 2 模型（空间限制）
 const MAX_PANES = 2
@@ -54,7 +55,6 @@ export default function SidePanelApp() {
           {[1, 2].map(n => (
             <button
               key={n}
-              title={n === 1 ? '单列' : '双列'}
               onClick={() => setLayout(n as 1 | 2)}
               style={{
                 width: 28, height: 28, borderRadius: 7, border: 'none',
@@ -66,29 +66,31 @@ export default function SidePanelApp() {
               <IconLayout cols={n} size={13} />
             </button>
           ))}
-          <button
-            title="新对话"
-            onClick={newConversation}
-            style={{
-              width: 28, height: 28, borderRadius: 7, border: 'none',
-              background: 'transparent', color: 'var(--muted)',
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <IconPlus size={15} />
-          </button>
+          <Tooltip label="新对话" placement="bottom">
+            <button
+              onClick={newConversation}
+              style={{
+                width: 28, height: 28, borderRadius: 7, border: 'none',
+                background: 'transparent', color: 'var(--muted)',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              <IconPlus size={15} />
+            </button>
+          </Tooltip>
           {/* 设置：在新标签页打开扩展设置 */}
-          <button
-            title="设置"
-            onClick={() => chrome.runtime.openOptionsPage()}
-            style={{
-              width: 28, height: 28, borderRadius: 7, border: 'none',
-              background: 'transparent', color: 'var(--muted)',
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <IconSettings size={15} />
-          </button>
+          <Tooltip label="设置" placement="bottom">
+            <button
+              onClick={() => chrome.runtime.openOptionsPage()}
+              style={{
+                width: 28, height: 28, borderRadius: 7, border: 'none',
+                background: 'transparent', color: 'var(--muted)',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              <IconSettings size={15} />
+            </button>
+          </Tooltip>
         </div>
       </header>
 
