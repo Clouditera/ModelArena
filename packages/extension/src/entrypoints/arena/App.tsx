@@ -229,27 +229,23 @@ export default function NewTabApp() {
               style={{ position: 'relative', display: 'flex', alignItems: 'center', marginBottom: 2 }}
               className="hist-item"
             >
-              <Tooltip
-                label={conv.title || '新对话'}
-                placement="top"
-                maxWidth={240}
-                style={{ flex: 1, minWidth: 0, display: 'flex' }}
+              <button
+                onClick={() => loadConversation(conv.id)}
+                className="hist-btn"
+                data-active={conv.id === activeConversationId ? 'true' : 'false'}
+                style={{
+                  flex: 1, minWidth: 0, textAlign: 'left',
+                  padding: '7px 28px 7px 8px', borderRadius: 8, border: 'none',
+                  background: conv.id === activeConversationId ? 'var(--accent-soft)' : 'transparent',
+                  color: conv.id === activeConversationId ? 'var(--accent)' : 'var(--ink-2)',
+                  fontSize: 12, fontWeight: conv.id === activeConversationId ? 600 : 400,
+                  cursor: 'pointer',
+                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  transition: 'background .15s, color .15s',
+                }}
               >
-                <button
-                  onClick={() => loadConversation(conv.id)}
-                  style={{
-                    flex: 1, minWidth: 0, textAlign: 'left',
-                    padding: '7px 28px 7px 8px', borderRadius: 8, border: 'none',
-                    background: conv.id === activeConversationId ? 'var(--accent-soft)' : 'transparent',
-                    color: conv.id === activeConversationId ? 'var(--accent)' : 'var(--ink-2)',
-                    fontSize: 12, fontWeight: conv.id === activeConversationId ? 600 : 400,
-                    cursor: 'pointer',
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}
-                >
-                  {conv.title || '新对话'}
-                </button>
-              </Tooltip>
+                {conv.title || '新对话'}
+              </button>
               <Tooltip label="删除" placement="top" style={{ position: 'absolute', right: 4 }}>
                 <button
                   onClick={e => { e.stopPropagation(); deleteConversation(conv.id) }}
@@ -299,7 +295,7 @@ export default function NewTabApp() {
               whiteSpace: 'nowrap',
             }}
           >
-            <IconKey size={14} /> 配置 Key
+            <IconKey size={14} /> 配置
           </button>
         </div>
       </aside>

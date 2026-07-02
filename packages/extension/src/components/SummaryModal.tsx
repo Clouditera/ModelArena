@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import ReactDOM from 'react-dom'
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
-import type { ModelInfo, Message } from '@model-arena/core'
-import { IconCopy, IconCheck } from './Icons'
+import type { ModelInfo, Message, SummaryConfig, SummaryScope, SummaryStyle, JudgeMetric } from '@model-arena/core'
+import { DEFAULT_SUMMARY_CONFIG, DEFAULT_JUDGE_METRICS, useArenaStore } from '@model-arena/core'
+import { IconCopy, IconCheck, IconRefresh } from './Icons'
 import Tooltip from './Tooltip'
 import MarkdownContent from './MarkdownContent'
 import summaryClickedIcon from '../../public/icons/summary_clicked.svg'
@@ -30,7 +31,7 @@ interface Props {
   findModel: (modelId: string) => ModelInfo
 }
 
-const SUMMARY_PROMPT_PREFIX = `请对以下多个大模型针对同一问题的回答进行总结归纳，输出统一观点、共识与分歧。要求：
+const DEFAULT_PROMPT_PREFIX = `请对以下多个大模型针对同一问题的回答进行总结归纳，输出统一观点、共识与分歧。要求：
 1) 字数严格控制在 1000 字以内；
 2) 结构清晰，可使用要点或小节；
 3) 客观中立，避免重复内容；
@@ -40,10 +41,94 @@ const SUMMARY_PROMPT_PREFIX = `请对以下多个大模型针对同一问题的�
 
 `
 
-function buildSummaryInput(panes: Pane[], findModel: (id: string) => ModelInfo): { question: string; body: string } {
+function buildJudgePromptPrefix(metrics?: JudgeMetric[]): string {
+  const list = metrics && metrics.length > 0 ? metrics : DEFAULT_JUDGE_METRICS
+  const weightSum = list.reduce((s, m) => s + (m.weight ?? 1), 0)
+  const lines = list.map((m, i) => {
+    const w = m.weight ?? 1
+    const name = (m.name ?? '').trim() || `维度${i + 1}`
+    const desc = (m.description ?? '').trim()
+    return `${i + 1}) ${name}（权重 ${w}）${desc ? '：' + desc : ''}`
+  }).join('\n')
+  return `请以"裁决者"视角对以下多个大模型针对同一问题的回答进行评估与总结。评分维度如下：
+${lines}
+
+要求：
+1) 针对每个模型，为每个维度打 0-10 分并给出简短理由；
+2) 使用加权总分（权重之和为 ${weightSum}）对模型进行综合排名；
+3) 明确推荐综合表现最好的模型，并说明理由；
+4) 最后给出一份 300 字以内的整体总结；
+5) 使用 Markdown 表格或小节呈现，保持客观中立。
+
+以下是各模型的回答：
+
+`
+}
+
+function buildRolePromptPrefix(role?: SummaryConfig['role']): string {
+  const identity = (role?.identity ?? '').trim() || '一位经验丰富的分析专家'
+  const focus = (role?.focus ?? '').trim() || '综合角度'
+  return `你是${identity}。请你从${focus}方面，对以下多个大模型针对同一问题的回答进行总结归纳，输出统一观点、共识与分歧。要求：
+1) 字数严格控制在 1000 字以内；
+2) 结构清晰，客观呈现，可使用 Markdown 要点或小节；
+3) 突出你所设定的视角，避免机械复述原文。
+
+以下是各模型的回答：
+
+`
+}
+
+function buildCustomPromptPrefix(custom?: string): string {
+  const trimmed = (custom ?? '').trim()
+  if (!trimmed) return DEFAULT_PROMPT_PREFIX
+  return `${trimmed}
+
+以下是各模型的回答：
+
+`
+}
+
+function buildSummaryPromptPrefix(cfg: SummaryConfig): string {
+  switch (cfg.style) {
+    case 'judge':  return buildJudgePromptPrefix(cfg.judgeMetrics)
+    case 'role':   return buildRolePromptPrefix(cfg.role)
+    case 'custom': return buildCustomPromptPrefix(cfg.custom)
+    case 'default':
+    default:       return DEFAULT_PROMPT_PREFIX
+  }
+}
+
+function buildSummaryInput(
+  panes: Pane[],
+  findModel: (id: string) => ModelInfo,
+  scope: SummaryScope,
+): { question: string; body: string } {
   // 取最近一条用户消息作为问题
   const lastUserMsg = [...panes[0]?.messages ?? []].reverse().find(m => m.role === 'user')?.content ?? ''
 
+  if (scope === 'multi') {
+    // 汇总每个 pane 的完整对话
+    const sections = panes
+      .map(p => {
+        if (!p.messages.length && !p.streamingText) return null
+        const model = findModel(p.modelId)
+        const lines: string[] = []
+        p.messages.forEach((m, i) => {
+          const label = m.role === 'user' ? '用户' : model.name
+          const round = m.role === 'user' ? `Q${Math.floor(i / 2) + 1}` : `A${Math.floor(i / 2) + 1}`
+          lines.push(`${round} ${label}：${m.content}`)
+        })
+        if (p.streamingText) {
+          lines.push(`（进行中）${model.name}：${p.streamingText}`)
+        }
+        return `【${model.name}】\n${lines.join('\n')}`
+      })
+      .filter(Boolean)
+      .join('\n\n----------\n\n')
+    return { question: lastUserMsg, body: sections }
+  }
+
+  // latest：仅取每个 pane 最新一条 assistant 回答
   const sections = panes
     .map(p => {
       const last = [...p.messages].reverse().find(m => m.role === 'assistant')
@@ -57,6 +142,42 @@ function buildSummaryInput(panes: Pane[], findModel: (id: string) => ModelInfo):
 
   return { question: lastUserMsg, body: sections }
 }
+
+/**
+ * 计算总结缓存 key：把每个 pane 的模型 + 消息条数 + 最后一条消息内容
+ * 和 SummaryConfig 归一化后做简单哈希，只要对话或配置任一项变化就会 miss。
+ */
+function computeSummaryCacheKey(
+  panes: Pane[],
+  findModel: (id: string) => ModelInfo,
+  cfg: SummaryConfig,
+): string {
+  const parts: string[] = []
+  for (const p of panes) {
+    const last = p.messages[p.messages.length - 1]
+    // 若还在流式，把 streamingText 也纳入
+    const tail = p.streamingText ?? last?.content ?? ''
+    parts.push(`${findModel(p.modelId).id}|${p.messages.length}|${tail}`)
+  }
+  const cfgKey = JSON.stringify({
+    s: cfg.scope,
+    y: cfg.style,
+    r: cfg.role ?? null,
+    c: cfg.custom ?? '',
+    j: (cfg.judgeMetrics ?? []).map(m => [m.name ?? '', m.description ?? '', m.weight ?? 1]),
+  })
+  return `${djb2Hash(parts.join('||'))}_${djb2Hash(cfgKey)}`
+}
+
+/** djb2 32-bit 哈希，转 base36，够短且不同碰撞率低 */
+function djb2Hash(s: string): string {
+  let h = 5381
+  for (let i = 0; i < s.length; i++) {
+    h = ((h << 5) + h + s.charCodeAt(i)) | 0
+  }
+  return (h >>> 0).toString(36)
+}
+
 
 export function SummaryFloatingButton({ onClick, active, busy = false }: { onClick: () => void; active: boolean; busy?: boolean }) {
   const [hover, setHover] = useState(false)
@@ -164,14 +285,24 @@ export function SummaryFloatingButton({ onClick, active, busy = false }: { onCli
 }
 
 export default function SummaryModal({ open, onClose, panes, findModel }: Props) {
+  const summaryConfig = useArenaStore(s => s.settings.summary) ?? DEFAULT_SUMMARY_CONFIG
+  const updateSettings = useArenaStore(s => s.updateSettings)
+  const getSummaryCache = useArenaStore(s => s.getSummaryCache)
+  const putSummaryCache = useArenaStore(s => s.putSummaryCache)
+
   const [text, setText] = useState('')
   const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
   const [copied, setCopied] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [modeSwitchOpen, setModeSwitchOpen] = useState(false)
+  const [fromCache, setFromCache] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
 
-  const { question, body } = useMemo(() => buildSummaryInput(panes, findModel), [panes, findModel])
+  const { question, body } = useMemo(
+    () => buildSummaryInput(panes, findModel, summaryConfig.scope),
+    [panes, findModel, summaryConfig.scope],
+  )
 
   useEffect(() => {
     if (!open) return
@@ -192,19 +323,42 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  const runSummary = async () => {
-    if (!body) {
+  const runSummary = async (override?: SummaryConfig, opts?: { force?: boolean }) => {
+    const cfg = override ?? summaryConfig
+    // 若切换了范围，重新用最新范围拼输入
+    const { question: q2, body: b2 } = buildSummaryInput(panes, findModel, cfg.scope)
+    if (!b2) {
       setStatus('error')
       setErrorMsg('暂无可总结的模型回答，请先让模型生成内容后再试。')
+      setFromCache(false)
       return
     }
+
+    // 命中缓存：直接展示
+    const cacheKey = computeSummaryCacheKey(panes, findModel, cfg)
+    if (!opts?.force) {
+      const cached = getSummaryCache(cacheKey)
+      if (cached) {
+        abortRef.current?.abort()
+        abortRef.current = null
+        setText(cached)
+        setErrorMsg('')
+        setStatus('done')
+        setFromCache(true)
+        return
+      }
+    }
+
     setStatus('loading')
     setText('')
     setErrorMsg('')
+    setFromCache(false)
+    abortRef.current?.abort()
     const ac = new AbortController()
     abortRef.current = ac
-    const prompt = SUMMARY_PROMPT_PREFIX +
-      (question ? `用户问题：${question}\n\n` : '') + body +
+    const promptPrefix = buildSummaryPromptPrefix(cfg)
+    const prompt = promptPrefix +
+      (q2 ? `用户问题：${q2}\n\n` : '') + b2 +
       `\n\n请直接输出总结正文，字数严格不超过 1000 字。`
     let acc = ''
     try {
@@ -251,6 +405,8 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
         }
       }
       setStatus('done')
+      // 完成后写入缓存
+      if (acc.trim()) putSummaryCache(cacheKey, acc)
     } catch (err) {
       if ((err as Error).name === 'AbortError') return
       setStatus('error')
@@ -386,9 +542,9 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
       <div
         onClick={e => e.stopPropagation()}
         style={{
-          width: 'calc(33.3333vw - 10px)', height: 'calc(100vh - 20px)',
+          width: 'calc(33.3333vw - 10px + 80px)', height: 'calc(100vh - 20px)',
           marginTop: 10, marginBottom: 10, marginRight: 10,
-          minWidth: 360,
+          minWidth: 440,
           background: '#fff',
           borderRadius: 14,
           display: 'flex', flexDirection: 'column',
@@ -411,7 +567,23 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>多模型观点总结</div>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, position: 'relative' }}>
+            <ToolButton
+              onClick={() => setModeSwitchOpen(v => !v)}
+              title="切换总结范围与风格"
+              data-active={modeSwitchOpen ? 'true' : 'false'}
+            >
+              <IconSwitch size={13} />
+              <span style={{ fontSize: 12 }}>模式</span>
+            </ToolButton>
+            <ToolButton
+              disabled={status === 'loading'}
+              onClick={() => runSummary(undefined, { force: true })}
+              title="强制重新生成总结（不使用缓存）"
+            >
+              <IconRefresh size={13} />
+              <span style={{ fontSize: 12 }}>刷新</span>
+            </ToolButton>
             <ToolButton
               disabled={status !== 'done' || !text}
               onClick={handleCopy}
@@ -431,8 +603,21 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
               title="导出为 PDF 文件"
             >
               <IconPdf size={13} />
-              <span style={{ fontSize: 12 }}>{exporting ? '导出中…' : '导出 PDF'}</span>
+              <span style={{ fontSize: 12 }}>{exporting ? '导出中…' : '导出'}</span>
             </ToolButton>
+            {modeSwitchOpen && (
+              <ModeSwitchPopover
+                value={summaryConfig}
+                onCancel={() => setModeSwitchOpen(false)}
+                onConfirm={(next) => {
+                  setModeSwitchOpen(false)
+                  // 保存到全局设置，作为下一次总结的默认
+                  updateSettings({ summary: next })
+                  // 立即以新配置重跑（下一帧读到新 config）
+                  setTimeout(() => runSummary(next), 0)
+                }}
+              />
+            )}
             <Tooltip label="关闭" placement="bottom">
               <button
                 onClick={onClose}
@@ -467,7 +652,7 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
             }}>
               {errorMsg}
               <div style={{ marginTop: 8 }}>
-                <button onClick={runSummary} style={{
+                <button onClick={() => runSummary()} style={{
                   border: '1px solid #fecdd3', background: '#fff', color: '#be123c',
                   borderRadius: 6, padding: '3px 10px', fontSize: 12, cursor: 'pointer',
                 }}>重试</button>
@@ -496,7 +681,10 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
           flexShrink: 0,
         }}>
           <div>
-            {status === 'loading' ? '生成中…' : status === 'done' ? '已完成' : status === 'error' ? '生成失败' : ''}
+            {status === 'loading' ? '生成中…'
+              : status === 'done' ? (fromCache ? '已完成（缓存）' : '已完成')
+              : status === 'error' ? '生成失败'
+              : ''}
           </div>
           <div>
             字数：{charCount}
@@ -542,6 +730,149 @@ function IconPdf({ size = 13 }: { size?: number }) {
       <path d="M9 1.5V6h4.5" />
       <text x="5.2" y="12" fontSize="3.6" fontFamily="sans-serif" fontWeight="700" fill="currentColor" stroke="none">PDF</text>
     </svg>
+  )
+}
+
+function IconSwitch({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 5h9" />
+      <path d="M9 2l3 3-3 3" />
+      <path d="M13 11H4" />
+      <path d="M7 14l-3-3 3-3" />
+    </svg>
+  )
+}
+
+function ModeSwitchPopover({
+  value,
+  onCancel,
+  onConfirm,
+}: {
+  value: SummaryConfig
+  onCancel: () => void
+  onConfirm: (next: SummaryConfig) => void
+}) {
+  const [draft, setDraft] = useState<SummaryConfig>(value)
+
+  // 点击外部关闭
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (!rootRef.current) return
+      if (rootRef.current.contains(e.target as Node)) return
+      onCancel()
+    }
+    // 用捕获阶段避免受父级 stopPropagation 影响
+    document.addEventListener('mousedown', onDown, true)
+    return () => document.removeEventListener('mousedown', onDown, true)
+  }, [onCancel])
+
+  const scopeOptions: { key: SummaryScope; label: string }[] = [
+    { key: 'latest', label: '最近对话' },
+    { key: 'multi', label: '多轮对话' },
+  ]
+  const styleOptions: { key: SummaryStyle; label: string }[] = [
+    { key: 'default', label: '默认' },
+    { key: 'role', label: '角色' },
+    { key: 'judge', label: '裁决' },
+    { key: 'custom', label: '自定义' },
+  ]
+
+  const requiresRole = draft.style === 'role' && !(draft.role?.identity?.trim() || draft.role?.focus?.trim())
+  const requiresCustom = draft.style === 'custom' && !draft.custom?.trim()
+  const missingHint = requiresRole
+    ? '角色定制风格需要先到「配置」→「总结配置」里填写身份与视角。'
+    : requiresCustom
+      ? '自定义风格需要先到「配置」→「总结配置」里填写自定义指令。'
+      : ''
+
+  return (
+    <div
+      ref={rootRef}
+      style={{
+        position: 'absolute', top: '100%', right: 0, marginTop: 8,
+        width: 300, background: '#fff', borderRadius: 12,
+        border: '1px solid var(--line-2)',
+        boxShadow: '0 16px 40px -18px rgba(15,22,38,.24), 0 4px 12px -4px rgba(15,22,38,.12)',
+        padding: '12px 14px 14px', zIndex: 30,
+      }}
+    >
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)', marginBottom: 6 }}>范围</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 12 }}>
+        {scopeOptions.map(o => {
+          const active = draft.scope === o.key
+          return (
+            <button
+              key={o.key}
+              onClick={() => setDraft(d => ({ ...d, scope: o.key }))}
+              style={{
+                padding: '7px 10px', borderRadius: 8,
+                border: `1px solid ${active ? '#2f5bff' : 'var(--line-2)'}`,
+                background: active ? 'rgba(47,91,255,.08)' : '#fff',
+                color: active ? '#2f5bff' : 'var(--ink-2)',
+                fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                transition: 'all .15s',
+              }}
+            >
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)', marginBottom: 6 }}>风格</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        {styleOptions.map(o => {
+          const active = draft.style === o.key
+          return (
+            <button
+              key={o.key}
+              onClick={() => setDraft(d => ({ ...d, style: o.key }))}
+              style={{
+                padding: '7px 10px', borderRadius: 8,
+                border: `1px solid ${active ? '#2f5bff' : 'var(--line-2)'}`,
+                background: active ? 'rgba(47,91,255,.08)' : '#fff',
+                color: active ? '#2f5bff' : 'var(--ink-2)',
+                fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                transition: 'all .15s',
+              }}
+            >
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {missingHint && (
+        <div style={{
+          marginTop: 10, padding: '8px 10px', borderRadius: 8,
+          background: '#fff8e1', border: '1px solid #ffe082',
+          color: '#8d6e00', fontSize: 11.5, lineHeight: 1.5,
+        }}>
+          ⚠ {missingHint}
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+        <button
+          onClick={onCancel}
+          style={{
+            padding: '6px 12px', borderRadius: 7,
+            border: '1px solid var(--line-2)', background: '#fff',
+            color: 'var(--ink-2)', fontSize: 12, cursor: 'pointer',
+          }}
+        >取消</button>
+        <button
+          onClick={() => onConfirm(draft)}
+          style={{
+            padding: '6px 14px', borderRadius: 7, border: 'none',
+            background: '#2f5bff', color: '#fff',
+            fontSize: 12, fontWeight: 600, cursor: 'pointer',
+          }}
+        >确定</button>
+      </div>
+    </div>
   )
 }
 

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { AppSettings, Conversation, Message, ModelInfo, ModelSession } from '../types/index'
+import type { AppSettings, Conversation, Message, ModelInfo, ModelSession, SummaryCacheEntry } from '../types/index'
 import { buildRegistry, listAvailableModels, listAvailableModelsAsync, resolveProvider, isCrModelsCached } from '../providers/index'
 import { WEB_MODELS } from '../providers/web/models'
 
@@ -62,7 +62,15 @@ interface ArenaState {
   retryPane: (paneId: string) => void
 
   abortControllers: Map<string, AbortController>
+
+  /** 总结缓存（LRU，容量 SUMMARY_CACHE_MAX） */
+  summaryCache: SummaryCacheEntry[]
+  getSummaryCache: (key: string) => string | null
+  putSummaryCache: (key: string, text: string) => void
 }
+
+/** 总结缓存最大条数 */
+export const SUMMARY_CACHE_MAX = 20
 
 const DEFAULT_SETTINGS: AppSettings = {
   apiKeys: {},
@@ -248,6 +256,25 @@ export const useArenaStore = create<ArenaState>()(
       },
 
       abortControllers: new Map(),
+
+      summaryCache: [],
+      getSummaryCache: (key) => {
+        const list = get().summaryCache
+        const hit = list.find(e => e.key === key)
+        if (!hit) return null
+        // 命中即刷新 LRU 位置：把它挪到末尾
+        set({
+          summaryCache: [...list.filter(e => e.key !== key), { ...hit, ts: hit.ts }],
+        })
+        return hit.text
+      },
+      putSummaryCache: (key, text) => {
+        const list = get().summaryCache.filter(e => e.key !== key)
+        list.push({ key, text, ts: Date.now() })
+        // 超容量丢头部
+        while (list.length > SUMMARY_CACHE_MAX) list.shift()
+        set({ summaryCache: list })
+      },
 
       broadcast: async (text) => {
         const { panes, settings } = get()
@@ -604,6 +631,7 @@ export const useArenaStore = create<ArenaState>()(
         layout: s.layout,
         conversations: s.conversations,
         panes: s.panes.map(p => ({ ...p, streamingText: undefined, status: 'idle' })),
+        summaryCache: s.summaryCache,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return

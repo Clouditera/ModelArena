@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useArenaStore } from '@model-arena/core'
-import type { RelayStationConfig } from '@model-arena/core'
+import type { RelayStationConfig, SummaryConfig, SummaryScope, SummaryStyle, JudgeMetric } from '@model-arena/core'
+import { DEFAULT_SUMMARY_CONFIG, DEFAULT_JUDGE_METRICS, JUDGE_METRIC_MAX_WEIGHT, JUDGE_METRICS_MAX } from '@model-arena/core'
 import { saveToChromeStorage } from '../chromeStorage'
 import { IconKey } from './Icons'
 import Tooltip from './Tooltip'
@@ -8,9 +9,12 @@ import iconAdd from '../../public/icons/添加.svg'
 
 const MAX_STATIONS = 8
 
+type Tab = 'relay' | 'summary'
+
 export default function SettingsPage({ onBack }: { onBack: () => void }) {
   const { settings, updateSettings, refreshModels } = useArenaStore()
 
+  const [tab, setTab] = useState<Tab>('relay')
   const [stations, setStations] = useState<RelayStationConfig[]>([{}])
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -145,21 +149,54 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
           }}>← 返回</button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <IconKey size={16} />
-            <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)' }}>配置 API Key</span>
+            <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)' }}>
+              {tab === 'relay' ? '配置 API Key' : '总结配置'}
+            </span>
           </div>
         </div>
-        <button onClick={handleSave} className="save-btn" style={{
-          padding: '8px 20px', borderRadius: 9, border: 'none',
-          background: saved ? '#16a34a' : 'var(--accent)',
-          color: '#fff', fontSize: 13, fontWeight: 600,
-          cursor: 'pointer', transition: 'background .2s',
-        }}>
-          {saved ? '已保存 ✓' : '保存配置'}
-        </button>
+        {tab === 'relay' ? (
+          <button onClick={handleSave} className="save-btn" style={{
+            padding: '8px 20px', borderRadius: 9, border: 'none',
+            background: saved ? '#16a34a' : 'var(--accent)',
+            color: '#fff', fontSize: 13, fontWeight: 600,
+            cursor: 'pointer', transition: 'background .2s',
+          }}>
+            {saved ? '已保存 ✓' : '保存配置'}
+          </button>
+        ) : <span />}
       </header>
 
+      {/* Tab 栏 */}
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 4,
+        padding: '10px 24px 0',
+        background: 'rgba(255,255,255,.6)',
+        borderBottom: '1px solid var(--hairline)',
+        flexShrink: 0,
+      }}>
+        {([
+          { key: 'relay', label: '渠道配置' },
+          { key: 'summary', label: '总结配置' },
+        ] as const).map(t => (
+          <button
+            key={t.key}
+            onClick={() => { setTab(t.key); setSaveError(null) }}
+            style={{
+              padding: '9px 16px', border: 'none', background: 'transparent',
+              color: tab === t.key ? 'var(--accent)' : 'var(--muted)',
+              fontSize: 13, fontWeight: 600, cursor: 'pointer',
+              borderBottom: tab === t.key ? '2px solid var(--accent)' : '2px solid transparent',
+              marginBottom: -1,
+              transition: 'color .15s, border-color .15s',
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       {/* 错误提示 */}
-      {saveError && (
+      {saveError && tab === 'relay' && (
         <div style={{ maxWidth: 780, margin: '12px auto 0', padding: '0 24px', width: '100%', boxSizing: 'border-box' }}>
           <div style={{
             padding: '10px 14px',
@@ -179,7 +216,17 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
       {/* 内容区 */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px 48px' }}>
         <div style={{ maxWidth: 780, margin: '0 auto' }}>
-          <RelayPanel stations={stations} setStations={setStations} />
+          {tab === 'relay' && <RelayPanel stations={stations} setStations={setStations} />}
+          {tab === 'summary' && (
+            <SummaryPanel
+              value={settings.summary ?? DEFAULT_SUMMARY_CONFIG}
+              onChange={async (next) => {
+                const merged = { ...useArenaStore.getState().settings, summary: next }
+                updateSettings({ summary: next })
+                await saveToChromeStorage(merged)
+              }}
+            />
+          )}
           <PrivacyFooter />
         </div>
       </div>
@@ -642,4 +689,362 @@ function KeyInput({ label, labelColor, placeholder, value, onChange, docsUrl, do
       </div>
     </div>
   )
+}
+
+/* ── 总结配置面板 ─────────────────────────────────────────── */
+
+function SummaryPanel({
+  value,
+  onChange,
+}: {
+  value: SummaryConfig
+  onChange: (next: SummaryConfig) => void
+}) {
+  const scopeOptions: { key: SummaryScope; label: string; desc: string }[] = [
+    { key: 'latest', label: '最近对话', desc: '仅总结本议题最近一次的回答（默认）' },
+    { key: 'multi', label: '多轮对话', desc: '汇总本议题对话框里的全部内容作为输入' },
+  ]
+
+  const styleOptions: { key: SummaryStyle; label: string; desc: string }[] = [
+    { key: 'default', label: '默认总结', desc: '通用观点归纳（现有默认行为）' },
+    { key: 'role', label: '角色定制', desc: '按你设定的身份和视角进行总结' },
+    { key: 'judge', label: '裁决式', desc: '从时效性 / 相关性 / 全面性打分并推荐最佳回答' },
+    { key: 'custom', label: '自定义', desc: '完全由你自由输入一段总结指令' },
+  ]
+
+  const setScope = (scope: SummaryScope) => onChange({ ...value, scope })
+  const setStyle = (style: SummaryStyle) => onChange({ ...value, style })
+  const setRole = (patch: Partial<NonNullable<SummaryConfig['role']>>) =>
+    onChange({ ...value, role: { ...(value.role ?? {}), ...patch } })
+  const setCustom = (custom: string) => onChange({ ...value, custom })
+  const setJudgeMetrics = (metrics: JudgeMetric[]) => onChange({ ...value, judgeMetrics: metrics })
+
+  const cardStyle: React.CSSProperties = {
+    background: '#fff', border: '1px solid var(--line-2)', borderRadius: 14,
+    padding: '16px 16px 18px', boxShadow: 'var(--shadow-soft)',
+    display: 'flex', flexDirection: 'column', gap: 12,
+    marginBottom: 16,
+  }
+
+  const titleRow = (title: string) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+      <span style={{ width: 3, height: 16, borderRadius: 2, background: '#0891b2', flexShrink: 0 }} />
+      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>{title}</span>
+    </div>
+  )
+
+  return (
+    <div>
+      {/* 范围 */}
+      <div style={cardStyle}>
+        {titleRow('总结范围')}
+        <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>
+          选择传给模型总结的对话内容范围。
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          {scopeOptions.map(o => {
+            const active = value.scope === o.key
+            return (
+              <button
+                key={o.key}
+                onClick={() => setScope(o.key)}
+                style={{
+                  textAlign: 'left', padding: '10px 12px', borderRadius: 10,
+                  border: `1px solid ${active ? '#2f5bff' : 'var(--line-2)'}`,
+                  background: active ? 'rgba(47,91,255,.06)' : '#fff',
+                  cursor: 'pointer', transition: 'all .15s',
+                }}
+              >
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: active ? '#2f5bff' : 'var(--ink)' }}>
+                  {o.label}
+                </div>
+                <div style={{ marginTop: 4, fontSize: 11, color: 'var(--muted)', lineHeight: 1.5 }}>
+                  {o.desc}
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* 风格 */}
+      <div style={cardStyle}>
+        {titleRow('总结风格')}
+        <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>
+          用户选择将会作为规则传递给总结模型，指导其输出方式。
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          {styleOptions.map(o => {
+            const active = value.style === o.key
+            return (
+              <button
+                key={o.key}
+                onClick={() => setStyle(o.key)}
+                style={{
+                  textAlign: 'left', padding: '10px 12px', borderRadius: 10,
+                  border: `1px solid ${active ? '#2f5bff' : 'var(--line-2)'}`,
+                  background: active ? 'rgba(47,91,255,.06)' : '#fff',
+                  cursor: 'pointer', transition: 'all .15s',
+                }}
+              >
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: active ? '#2f5bff' : 'var(--ink)' }}>
+                  {o.label}
+                </div>
+                <div style={{ marginTop: 4, fontSize: 11, color: 'var(--muted)', lineHeight: 1.5 }}>
+                  {o.desc}
+                </div>
+              </button>
+            )
+          })}
+        </div>
+
+        {value.style === 'role' && (
+          <div style={{
+            marginTop: 4, padding: '12px 14px', borderRadius: 10,
+            background: '#f7f9ff', border: '1px dashed #c8d3ff',
+            display: 'flex', flexDirection: 'column', gap: 10,
+          }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, color: 'var(--muted)' }}>你是（角色 / 身份）</span>
+              <input
+                type="text"
+                value={value.role?.identity ?? ''}
+                onChange={e => setRole({ identity: e.target.value })}
+                placeholder="例如：资深行业分析师"
+                style={inputStyle}
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, color: 'var(--muted)' }}>请你（从哪些方面）进行总结</span>
+              <input
+                type="text"
+                value={value.role?.focus ?? ''}
+                onChange={e => setRole({ focus: e.target.value })}
+                placeholder="例如：从投资价值、风险和时效性"
+                style={inputStyle}
+              />
+            </label>
+          </div>
+        )}
+
+        {value.style === 'custom' && (
+          <div style={{
+            marginTop: 4, padding: '12px 14px', borderRadius: 10,
+            background: '#f7f9ff', border: '1px dashed #c8d3ff',
+            display: 'flex', flexDirection: 'column', gap: 6,
+          }}>
+            <span style={{ fontSize: 12, color: 'var(--muted)' }}>自定义总结指令</span>
+            <textarea
+              value={value.custom ?? ''}
+              onChange={e => setCustom(e.target.value)}
+              placeholder="将你希望总结遵循的规则完整写在这里，将被作为提示词直接传给模型。"
+              style={{
+                ...inputStyle,
+                minHeight: 100, maxHeight: 240, resize: 'vertical',
+                fontFamily: 'inherit',
+                padding: '10px 12px',
+                lineHeight: 1.55,
+              }}
+            />
+          </div>
+        )}
+
+        {value.style === 'judge' && (
+          <JudgeMetricsEditor
+            metrics={value.judgeMetrics && value.judgeMetrics.length > 0 ? value.judgeMetrics : DEFAULT_JUDGE_METRICS}
+            onChange={setJudgeMetrics}
+          />
+        )}
+      </div>
+
+      <div style={{
+        padding: '10px 14px', borderRadius: 10,
+        background: '#f5f6fa', border: '1px solid var(--line-2)',
+        fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.65,
+      }}>
+        💡 总结配置会即时保存，下一次点击「总结」按钮时自动生效。
+        总结面板顶栏也提供「切换模式」快捷入口，可以按需临时改变范围与风格。
+      </div>
+    </div>
+  )
+}
+
+const inputStyle: React.CSSProperties = {
+  width: '100%', boxSizing: 'border-box',
+  padding: '8px 10px', borderRadius: 8,
+  border: '1px solid var(--line-2)', outline: 'none',
+  fontSize: 12.5, color: 'var(--ink)', background: '#fff',
+}
+
+/* ── 裁决式评分维度编辑器 ─────────────────────────────────── */
+
+function JudgeMetricsEditor({
+  metrics,
+  onChange,
+}: {
+  metrics: JudgeMetric[]
+  onChange: (next: JudgeMetric[]) => void
+}) {
+  const update = (idx: number, patch: Partial<JudgeMetric>) => {
+    onChange(metrics.map((m, i) => i === idx ? { ...m, ...patch } : m))
+  }
+  const remove = (idx: number) => {
+    if (metrics.length <= 1) return
+    onChange(metrics.filter((_, i) => i !== idx))
+  }
+  const move = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir
+    if (target < 0 || target >= metrics.length) return
+    const next = metrics.slice()
+    ;[next[idx], next[target]] = [next[target], next[idx]]
+    onChange(next)
+  }
+  const add = () => {
+    if (metrics.length >= JUDGE_METRICS_MAX) return
+    const id = 'm_' + Math.random().toString(36).slice(2, 7)
+    onChange([...metrics, { id, name: '', description: '', weight: 1 }])
+  }
+  const resetDefaults = () => {
+    onChange(DEFAULT_JUDGE_METRICS.map(m => ({ ...m })))
+  }
+
+  const totalWeight = metrics.reduce((s, m) => s + (m.weight ?? 1), 0)
+
+  return (
+    <div style={{
+      marginTop: 4, padding: '12px 14px', borderRadius: 10,
+      background: '#f7f9ff', border: '1px dashed #c8d3ff',
+      display: 'flex', flexDirection: 'column', gap: 10,
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>评分维度</span>
+          <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+            {metrics.length}/{JUDGE_METRICS_MAX}，权重合计 {totalWeight}
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button
+            onClick={resetDefaults}
+            style={{
+              padding: '4px 10px', borderRadius: 7, border: '1px solid var(--line-2)',
+              background: '#fff', color: 'var(--muted)', fontSize: 11.5, cursor: 'pointer',
+            }}
+          >
+            恢复默认
+          </button>
+          <button
+            onClick={add}
+            disabled={metrics.length >= JUDGE_METRICS_MAX}
+            style={{
+              padding: '4px 10px', borderRadius: 7, border: '1px solid #2f5bff',
+              background: metrics.length >= JUDGE_METRICS_MAX ? '#eef1ff' : '#2f5bff',
+              color: metrics.length >= JUDGE_METRICS_MAX ? '#8091cc' : '#fff',
+              fontSize: 11.5, fontWeight: 600,
+              cursor: metrics.length >= JUDGE_METRICS_MAX ? 'not-allowed' : 'pointer',
+            }}
+          >
+            + 添加维度
+          </button>
+        </div>
+      </div>
+
+      {metrics.map((m, idx) => (
+        <div
+          key={m.id}
+          style={{
+            background: '#fff', border: '1px solid var(--line-2)',
+            borderRadius: 10, padding: '10px 12px 12px',
+            display: 'flex', flexDirection: 'column', gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{
+              width: 20, height: 20, borderRadius: 6,
+              background: 'var(--accent-soft)', color: 'var(--accent)',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 11, fontWeight: 700, flexShrink: 0,
+            }}>{idx + 1}</span>
+            <input
+              type="text"
+              value={m.name}
+              onChange={e => update(idx, { name: e.target.value })}
+              placeholder="维度名称，如 时效性"
+              style={{ ...inputStyle, fontWeight: 600, flex: 1 }}
+            />
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 4,
+              padding: '4px 8px', borderRadius: 8,
+              border: '1px solid var(--line-2)', background: '#fafbfd',
+            }}>
+              <span style={{ fontSize: 11, color: 'var(--muted)' }}>权重</span>
+              <input
+                type="number"
+                min={1}
+                max={JUDGE_METRIC_MAX_WEIGHT}
+                value={m.weight ?? 1}
+                onChange={e => {
+                  const n = Number(e.target.value)
+                  const clamped = Math.max(1, Math.min(JUDGE_METRIC_MAX_WEIGHT, isNaN(n) ? 1 : Math.floor(n)))
+                  update(idx, { weight: clamped })
+                }}
+                style={{
+                  width: 44, textAlign: 'center',
+                  border: 'none', outline: 'none', background: 'transparent',
+                  fontSize: 12.5, fontWeight: 600, color: 'var(--ink)',
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: 2 }}>
+              <button
+                onClick={() => move(idx, -1)}
+                disabled={idx === 0}
+                title="上移"
+                style={arrowBtnStyle(idx === 0)}
+              >↑</button>
+              <button
+                onClick={() => move(idx, 1)}
+                disabled={idx === metrics.length - 1}
+                title="下移"
+                style={arrowBtnStyle(idx === metrics.length - 1)}
+              >↓</button>
+              <button
+                onClick={() => remove(idx)}
+                disabled={metrics.length <= 1}
+                title="删除"
+                style={{
+                  width: 24, height: 24, borderRadius: 6,
+                  border: '1px solid var(--line-2)', background: '#fff',
+                  color: metrics.length <= 1 ? 'var(--muted-2)' : '#dc2626',
+                  cursor: metrics.length <= 1 ? 'not-allowed' : 'pointer',
+                  fontSize: 12, lineHeight: 1,
+                }}
+              >✕</button>
+            </div>
+          </div>
+          <input
+            type="text"
+            value={m.description ?? ''}
+            onChange={e => update(idx, { description: e.target.value })}
+            placeholder="评分说明（可选），会作为提示词的一部分传给模型"
+            style={{ ...inputStyle, fontSize: 12 }}
+          />
+        </div>
+      ))}
+
+      <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.55 }}>
+        提示：每条维度的权重范围 1-{JUDGE_METRIC_MAX_WEIGHT}，模型将按权重加权计算总分并给出排名。
+      </div>
+    </div>
+  )
+}
+
+function arrowBtnStyle(disabled: boolean): React.CSSProperties {
+  return {
+    width: 24, height: 24, borderRadius: 6,
+    border: '1px solid var(--line-2)', background: '#fff',
+    color: disabled ? 'var(--muted-2)' : 'var(--ink-2)',
+    cursor: disabled ? 'not-allowed' : 'pointer',
+    fontSize: 12, lineHeight: 1,
+  }
 }

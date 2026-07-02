@@ -84,4 +84,65 @@ export interface AppSettings {
   relayDefaultModels?: string[]
   /** 多中转站配置（最多3个），首个与 relayBaseUrl/relayApiKey 同步 */
   relayStations?: RelayStationConfig[]
+  /** 总结功能配置 */
+  summary?: SummaryConfig
 }
+
+/** 总结范围：latest = 本议题最近一次回答；multi = 收集本议题全部对话 */
+export type SummaryScope = 'latest' | 'multi'
+
+/** 总结风格：default = 通用总结；role = 角色定制；judge = 裁决式评分；custom = 用户自定义指令 */
+export type SummaryStyle = 'default' | 'role' | 'judge' | 'custom'
+
+export interface SummaryConfig {
+  scope: SummaryScope
+  style: SummaryStyle
+  /** 角色定制风格时使用 */
+  role?: {
+    identity?: string
+    focus?: string
+  }
+  /** 自定义风格时的自由指令 */
+  custom?: string
+  /** 裁决式评分维度（未设置时用 DEFAULT_JUDGE_METRICS） */
+  judgeMetrics?: JudgeMetric[]
+}
+
+/** 单条裁决评分维度 */
+export interface JudgeMetric {
+  /** 内部唯一 id */
+  id: string
+  /** 展示名（也用于提示词） */
+  name: string
+  /** 评分说明，会作为提示词的一部分给模型看 */
+  description?: string
+  /** 权重（1-10 整数，默认 1，等权） */
+  weight?: number
+}
+
+export const DEFAULT_JUDGE_METRICS: JudgeMetric[] = [
+  { id: 'timeliness',   name: '时效性', description: '回答内容是否引用了最新、时效性强的信息', weight: 1 },
+  { id: 'relevance',    name: '相关性', description: '回答是否精准命中用户问题，围绕核心诉求展开', weight: 1 },
+  { id: 'completeness', name: '全面性', description: '是否覆盖了问题涉及的主要方面，无明显遗漏', weight: 1 },
+]
+
+/** 单个维度的最大权重（也是数字步进器上限） */
+export const JUDGE_METRIC_MAX_WEIGHT = 10
+/** 裁决维度数量上限 */
+export const JUDGE_METRICS_MAX = 8
+
+export const DEFAULT_SUMMARY_CONFIG: SummaryConfig = {
+  scope: 'latest',
+  style: 'default',
+}
+
+/** 单条总结缓存记录 */
+export interface SummaryCacheEntry {
+  /** 由 panes 内容 + summaryConfig 归一化后哈希得到的 key */
+  key: string
+  /** 总结正文 */
+  text: string
+  /** 生成时间戳，仅用于展示/排序，LRU 靠数组顺序 */
+  ts: number
+}
+

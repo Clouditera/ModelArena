@@ -75,9 +75,10 @@ a { color: inherit; }
 ::-webkit-scrollbar-thumb { background: var(--muted-2); border-radius: 9999px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--muted-2); }
 
-/* 历史对话删除按钮 hover 显示 */
+/* 历史对话 hover 效果：非选中项浅灰底，选中项加深，删除按钮显现 */
 .hist-item:hover .hist-del { opacity: 1 !important; }
-.hist-item:hover > button:first-child { background: #f3f4f6; }
+.hist-item:hover .hist-btn[data-active='false'] { background: #eef0f5 !important; color: var(--ink-2) !important; }
+.hist-item:hover .hist-btn[data-active='true']  { background: #dde5ff !important; }
 
 /* 复制按钮：点击瞬时回弹 + 切到已复制态时图标轻微弹起 */
 .copy-btn:active .copy-icon { transform: scale(0.85); }
