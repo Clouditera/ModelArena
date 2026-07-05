@@ -4,15 +4,13 @@ import type { ModelInfo, AppSettings } from '@model-arena/core'
 import { WEB_MODELS } from '@model-arena/core'
 import { WebBridgeProvider } from '../../webbridge/WebBridgeProvider'
 import icon24 from '../../../public/icons/icon-24.svg'
-import PaneChat from '../../components/PaneChat'
-import MiniComposer from '../../components/MiniComposer'
-import SettingsPage from '../../components/SettingsPage'
-import SummaryModal, { SummaryFloatingButton } from '../../components/SummaryModal'
-import FeedbackModal from '../../components/FeedbackModal'
-import Tooltip from '../../components/Tooltip'
-import { IconPlus, IconLayout, IconGlobe, IconKey } from '../../components/Icons'
-import iconFeedback from '../../../public/icons/feedback.svg'
+import {
+  PaneChat, MiniComposer, SettingsPage, SummaryModal, SummaryFloatingButton,
+  FeedbackModal, Tooltip,
+  IconPlus, IconLayout, IconGlobe, IconKey,
+} from '@model-arena/shared-ui'
 import { initChromeStorage } from '../../chromeStorage'
+import { extensionRuntime } from '../../runtime'
 
 registerWebProvider(new WebBridgeProvider())
 
@@ -87,7 +85,7 @@ export default function NewTabApp() {
   useEffect(() => { refreshModels() }, [settings])
 
   if (view === 'settings') {
-    return <SettingsPage onBack={() => setView('arena')} />
+    return <SettingsPage onBack={() => setView('arena')} runtime={extensionRuntime} />
   }
 
   const isWebMode = panes.length > 0 && panes.every(p => p.modelId.startsWith('web:'))
@@ -280,7 +278,7 @@ export default function NewTabApp() {
                 whiteSpace: 'nowrap',
               }}
             >
-              <img src={iconFeedback} alt="反馈" style={{ width: 14, height: 14 }} /> 反馈
+              <img src={extensionRuntime.feedbackIcon} alt="反馈" style={{ width: 14, height: 14 }} /> 反馈
             </button>
           </Tooltip>
           <button
@@ -321,12 +319,14 @@ export default function NewTabApp() {
               onStop={() => stopPane(pane.id)}
               onRetry={() => retryPane(pane.id)}
               onSendToPane={(text) => sendToPane(pane.id, text)}
+              modelIconMap={extensionRuntime.modelIconMap}
             />
           ))}
           <SummaryFloatingButton
             onClick={() => setSummaryOpen(true)}
             active={summaryOpen}
             busy={streaming}
+            icons={extensionRuntime.summaryIcons!}
           />
         </div>
 
@@ -343,12 +343,13 @@ export default function NewTabApp() {
         onClose={() => setSummaryOpen(false)}
         panes={panes}
         findModel={findModel}
+        runtime={extensionRuntime}
       />
 
       <FeedbackModal
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
-        extensionVersion={chrome.runtime?.getManifest?.()?.version}
+        runtime={extensionRuntime}
       />
     </div>
   )

@@ -28,6 +28,12 @@
       ],
       "@model-arena/core/*": [
         "../core/src/*.ts"
+      ],
+      "@model-arena/shared-ui": [
+        "../shared-ui/src/index.ts"
+      ],
+      "@model-arena/shared-ui/*": [
+        "../shared-ui/src/*.ts"
       ]
     },
     "resolveJsonModule": true,

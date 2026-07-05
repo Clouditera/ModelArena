@@ -1,6 +1,6 @@
 {
   "name": "@model-arena/extension",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dev": "wxt dev",
@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@model-arena/core": "*",
+    "@model-arena/shared-ui": "*",
     "html2canvas": "^1.4.1",
     "js-sha3": "^0.9.3",
     "jspdf": "^4.2.1",

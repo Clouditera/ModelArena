@@ -6,7 +6,9 @@
     "noEmit": true,
     "paths": {
       "@model-arena/core": ["../core/src/index.ts"],
-      "@model-arena/core/*": ["../core/src/*.ts"]
+      "@model-arena/core/*": ["../core/src/*.ts"],
+      "@model-arena/shared-ui": ["../shared-ui/src/index.ts"],
+      "@model-arena/shared-ui/*": ["../shared-ui/src/*.ts"]
     }
   },
   "include": ["src", ".wxt/wxt.d.ts"],

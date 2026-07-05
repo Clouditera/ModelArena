@@ -7,13 +7,10 @@ import { DEFAULT_SUMMARY_CONFIG, DEFAULT_JUDGE_METRICS, useArenaStore } from '@m
 import { IconCopy, IconCheck, IconRefresh } from './Icons'
 import Tooltip from './Tooltip'
 import MarkdownContent from './MarkdownContent'
-import summaryClickedIcon from '../../public/icons/summary_clicked.svg'
-import summaryUnclickedIcon from '../../public/icons/summary_unclicked.svg'
+import type { UiRuntime } from '../runtime'
+import { defaultDownloadBlob } from '../runtime'
 
-const SUMMARY_PROXY_URL =
-  (import.meta as any).env?.VITE_SUMMARY_PROXY_URL
-  ?? 'https://modelarena-summary-proxy.YOUR-SUBDOMAIN.workers.dev'
-const ZHIPU_MODEL = 'GLM-4-Flash-250414'
+const DEFAULT_SUMMARY_MODEL = 'GLM-4-Flash-250414'
 
 interface Pane {
   id: string
@@ -29,6 +26,7 @@ interface Props {
   onClose: () => void
   panes: Pane[]
   findModel: (modelId: string) => ModelInfo
+  runtime: UiRuntime
 }
 
 const DEFAULT_PROMPT_PREFIX = `请对以下多个大模型针对同一问题的回答进行总结归纳，输出统一观点、共识与分歧。要求：
@@ -103,11 +101,9 @@ function buildSummaryInput(
   findModel: (id: string) => ModelInfo,
   scope: SummaryScope,
 ): { question: string; body: string } {
-  // 取最近一条用户消息作为问题
   const lastUserMsg = [...panes[0]?.messages ?? []].reverse().find(m => m.role === 'user')?.content ?? ''
 
   if (scope === 'multi') {
-    // 汇总每个 pane 的完整对话
     const sections = panes
       .map(p => {
         if (!p.messages.length && !p.streamingText) return null
@@ -128,7 +124,6 @@ function buildSummaryInput(
     return { question: lastUserMsg, body: sections }
   }
 
-  // latest：仅取每个 pane 最新一条 assistant 回答
   const sections = panes
     .map(p => {
       const last = [...p.messages].reverse().find(m => m.role === 'assistant')
@@ -143,10 +138,6 @@ function buildSummaryInput(
   return { question: lastUserMsg, body: sections }
 }
 
-/**
- * 计算总结缓存 key：把每个 pane 的模型 + 消息条数 + 最后一条消息内容
- * 和 SummaryConfig 归一化后做简单哈希，只要对话或配置任一项变化就会 miss。
- */
 function computeSummaryCacheKey(
   panes: Pane[],
   findModel: (id: string) => ModelInfo,
@@ -155,7 +146,6 @@ function computeSummaryCacheKey(
   const parts: string[] = []
   for (const p of panes) {
     const last = p.messages[p.messages.length - 1]
-    // 若还在流式，把 streamingText 也纳入
     const tail = p.streamingText ?? last?.content ?? ''
     parts.push(`${findModel(p.modelId).id}|${p.messages.length}|${tail}`)
   }
@@ -169,7 +159,6 @@ function computeSummaryCacheKey(
   return `${djb2Hash(parts.join('||'))}_${djb2Hash(cfgKey)}`
 }
 
-/** djb2 32-bit 哈希，转 base36，够短且不同碰撞率低 */
 function djb2Hash(s: string): string {
   let h = 5381
   for (let i = 0; i < s.length; i++) {
@@ -179,7 +168,17 @@ function djb2Hash(s: string): string {
 }
 
 
-export function SummaryFloatingButton({ onClick, active, busy = false }: { onClick: () => void; active: boolean; busy?: boolean }) {
+export function SummaryFloatingButton({
+  onClick,
+  active,
+  busy = false,
+  icons,
+}: {
+  onClick: () => void
+  active: boolean
+  busy?: boolean
+  icons: { clicked: string; unclicked: string }
+}) {
   const [hover, setHover] = useState(false)
   const showTip = hover && !active
   const showSpinner = busy && hover && !active
@@ -197,7 +196,6 @@ export function SummaryFloatingButton({ onClick, active, busy = false }: { onCli
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      {/* 气泡提示 */}
       <div
         style={{
           position: 'absolute',
@@ -218,7 +216,6 @@ export function SummaryFloatingButton({ onClick, active, busy = false }: { onCli
         }}
       >
         {busy ? '其他模型对话进行中，请稍候…' : '总结各模型观点'}
-        {/* 气泡尾巴 */}
         <span
           style={{
             position: 'absolute',
@@ -256,12 +253,12 @@ export function SummaryFloatingButton({ onClick, active, busy = false }: { onCli
         }}
       >
         <img
-          src={summaryClickedIcon}
+          src={icons.clicked}
           alt="总结"
           style={{ width: 60, height: 60, display: 'block', visibility: active ? 'visible' : 'hidden', position: 'absolute' }}
         />
         <img
-          src={summaryUnclickedIcon}
+          src={icons.unclicked}
           alt="总结"
           style={{ width: 60, height: 60, display: 'block', visibility: active ? 'hidden' : 'visible' }}
         />
@@ -284,7 +281,7 @@ export function SummaryFloatingButton({ onClick, active, busy = false }: { onCli
   )
 }
 
-export default function SummaryModal({ open, onClose, panes, findModel }: Props) {
+export default function SummaryModal({ open, onClose, panes, findModel, runtime }: Props) {
   const summaryConfig = useArenaStore(s => s.settings.summary) ?? DEFAULT_SUMMARY_CONFIG
   const updateSettings = useArenaStore(s => s.updateSettings)
   const getSummaryCache = useArenaStore(s => s.getSummaryCache)
@@ -299,14 +296,13 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
   const [fromCache, setFromCache] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
 
-  const { question, body } = useMemo(
+  const { question } = useMemo(
     () => buildSummaryInput(panes, findModel, summaryConfig.scope),
     [panes, findModel, summaryConfig.scope],
   )
 
   useEffect(() => {
     if (!open) return
-    // 弹窗打开时自动触发总结
     runSummary()
     return () => {
       abortRef.current?.abort()
@@ -315,7 +311,6 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  // ESC 关闭
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -325,7 +320,6 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
 
   const runSummary = async (override?: SummaryConfig, opts?: { force?: boolean }) => {
     const cfg = override ?? summaryConfig
-    // 若切换了范围，重新用最新范围拼输入
     const { question: q2, body: b2 } = buildSummaryInput(panes, findModel, cfg.scope)
     if (!b2) {
       setStatus('error')
@@ -334,7 +328,6 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
       return
     }
 
-    // 命中缓存：直接展示
     const cacheKey = computeSummaryCacheKey(panes, findModel, cfg)
     if (!opts?.force) {
       const cached = getSummaryCache(cacheKey)
@@ -362,13 +355,13 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
       `\n\n请直接输出总结正文，字数严格不超过 1000 字。`
     let acc = ''
     try {
-      const res = await fetch(SUMMARY_PROXY_URL, {
+      const res = await fetch(runtime.summaryProxyUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: ZHIPU_MODEL,
+          model: runtime.summaryModel ?? DEFAULT_SUMMARY_MODEL,
           stream: true,
           messages: [{ role: 'user', content: prompt }],
         }),
@@ -405,7 +398,6 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
         }
       }
       setStatus('done')
-      // 完成后写入缓存
       if (acc.trim()) putSummaryCache(cacheKey, acc)
     } catch (err) {
       if ((err as Error).name === 'AbortError') return
@@ -431,7 +423,6 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
     setExporting(true)
     let offscreen: HTMLDivElement | null = null
     try {
-      // 1) 构造离屏 DOM 容器（A4 宽度 794px @ 96dpi），用浏览器原生渲染中文
       offscreen = document.createElement('div')
       offscreen.style.cssText = [
         'position:fixed', 'left:-99999px', 'top:0', 'width:794px',
@@ -453,7 +444,6 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
       `
       document.body.appendChild(offscreen)
 
-      // 2) html2canvas 渲染（2x 倍率提高清晰度）
       const canvas = await html2canvas(offscreen, {
         scale: 2,
         backgroundColor: '#ffffff',
@@ -461,7 +451,6 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
         logging: false,
       })
 
-      // 3) 用 jsPDF 按 A4 分页填充图像
       const pdf = new jsPDF({ unit: 'pt', format: 'a4' })
       const pageW = pdf.internal.pageSize.getWidth()
       const pageH = pdf.internal.pageSize.getHeight()
@@ -472,7 +461,6 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
       if (imgH <= pageH) {
         pdf.addImage(imgData, 'JPEG', 0, 0, imgW, imgH)
       } else {
-        // 多页：按 canvas 像素切片
         const pageCanvasH = Math.floor((canvas.width * pageH) / imgW)
         let renderedH = 0
         const sliceCanvas = document.createElement('canvas')
@@ -496,27 +484,10 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
         }
       }
 
-      // 4) 生成 blob，通过 chrome.downloads 触发原生「另存为」对话框
       const blob = pdf.output('blob')
-      const blobUrl = URL.createObjectURL(blob)
       const suggested = `${buildDefaultFileName(text, question)}.pdf`
-
-      const chromeDownloads = (globalThis as any).chrome?.downloads
-      if (chromeDownloads?.download) {
-        chromeDownloads.download(
-          { url: blobUrl, filename: suggested, saveAs: true },
-          () => { setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000) },
-        )
-      } else {
-        // 回退：普通下载链接（仍会有浏览器自带的另存为提示，取决于浏览器设置）
-        const a = document.createElement('a')
-        a.href = blobUrl
-        a.download = suggested
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000)
-      }
+      const download = runtime.downloadBlob ?? defaultDownloadBlob
+      await download(blob, suggested)
     } catch (err) {
       alert('导出 PDF 失败：' + ((err as Error).message ?? String(err)))
     } finally {
@@ -528,6 +499,7 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
   if (!open) return null
 
   const charCount = text.length
+  const clickedIcon = runtime.summaryIcons?.clicked
 
   return ReactDOM.createPortal(
     <div
@@ -553,7 +525,6 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
           animation: 'mar-slide-in-right .18s ease-out',
         }}
       >
-        {/* 标题栏 */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '12px 14px 12px 16px',
@@ -562,7 +533,7 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
           flexShrink: 0,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <img src={summaryClickedIcon} alt="" style={{ width: 28, height: 28 }} />
+            {clickedIcon && <img src={clickedIcon} alt="" style={{ width: 28, height: 28 }} />}
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>多模型观点总结</div>
             </div>
@@ -611,9 +582,7 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
                 onCancel={() => setModeSwitchOpen(false)}
                 onConfirm={(next) => {
                   setModeSwitchOpen(false)
-                  // 保存到全局设置，作为下一次总结的默认
                   updateSettings({ summary: next })
-                  // 立即以新配置重跑（下一帧读到新 config）
                   setTimeout(() => runSummary(next), 0)
                 }}
               />
@@ -632,7 +601,6 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
           </div>
         </div>
 
-        {/* 内容 */}
         <div style={{
           flex: 1, minHeight: 0, overflowY: 'auto',
           padding: '14px 18px',
@@ -673,7 +641,6 @@ export default function SummaryModal({ open, onClose, panes, findModel }: Props)
           )}
         </div>
 
-        {/* 底栏 */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '8px 16px', borderTop: '1px solid var(--hairline)',
@@ -755,7 +722,6 @@ function ModeSwitchPopover({
 }) {
   const [draft, setDraft] = useState<SummaryConfig>(value)
 
-  // 点击外部关闭
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -763,7 +729,6 @@ function ModeSwitchPopover({
       if (rootRef.current.contains(e.target as Node)) return
       onCancel()
     }
-    // 用捕获阶段避免受父级 stopPropagation 影响
     document.addEventListener('mousedown', onDown, true)
     return () => document.removeEventListener('mousedown', onDown, true)
   }, [onCancel])
@@ -882,7 +847,6 @@ function escapeHtml(s: string): string {
   })[c]!)
 }
 
-// 把模型输出里的 markdown 标题/加粗/列表转成 PDF 用的 HTML 片段
 function renderMarkdownToHtml(src: string): string {
   const lines = src.split('\n')
   const out: string[] = []
@@ -948,8 +912,6 @@ function formatStampForFilename(d: Date): string {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`
 }
 
-// 文件名优先取总结正文里的标题（markdown heading 或首行非空内容），
-// 取不到时回退到用户问题前 5 字；再无则回退时间戳
 function buildDefaultFileName(summary: string, question: string): string {
   const sanitize = (s: string) =>
     s.replace(/[\\/:*?"<>|\r\n\t]/g, '')
@@ -958,24 +920,20 @@ function buildDefaultFileName(summary: string, question: string): string {
 
   const lines = (summary ?? '').split('\n').map(l => l.trim()).filter(Boolean)
 
-  // 1) 首个 markdown 标题（# / ## / ###...）
   const heading = lines.find(l => /^#{1,6}\s+/.test(l))
   if (heading) {
     const title = sanitize(heading.replace(/^#{1,6}\s+/, '').replace(/[*_`]/g, ''))
     if (title) return Array.from(title).slice(0, 40).join('')
   }
 
-  // 2) 首行非空内容（去掉常见 markdown 标记）
   const firstLine = lines[0]
   if (firstLine) {
     const title = sanitize(firstLine.replace(/^[*_>\-#\s]+/, '').replace(/[*_`]/g, ''))
     if (title) return Array.from(title).slice(0, 40).join('')
   }
 
-  // 3) 用户问题前 5 字
   const q = sanitize(question ?? '').replace(/\s/g, '')
   if (q) return Array.from(q).slice(0, 5).join('')
 
-  // 4) 时间戳
   return `ModelArena-总结-${formatStampForFilename(new Date())}`
 }

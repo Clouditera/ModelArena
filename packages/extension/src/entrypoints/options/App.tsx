@@ -4,7 +4,7 @@ import type { ProviderName, RelayStationConfig } from '@model-arena/core'
 import { initChromeStorage, saveToChromeStorage } from '../../chromeStorage'
 import icon24 from '../../../public/icons/icon-24.svg'
 import iconAdd from '../../../public/icons/添加.svg'
-import Tooltip from '../../components/Tooltip'
+import { Tooltip } from '@model-arena/shared-ui'
 
 const MAX_STATIONS = 3
 

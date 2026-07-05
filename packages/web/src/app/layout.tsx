@@ -4,6 +4,11 @@ import './globals.css'
 export const metadata: Metadata = {
   title: 'ModelArena — 多模型工作台',
   description: '同屏对比主流大模型，快速找到最优解',
+  icons: {
+    icon: [
+      { url: '/icons/icon-32.svg', type: 'image/svg+xml' },
+    ],
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

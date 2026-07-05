@@ -11,7 +11,9 @@
     "sourceMap": true,
     "paths": {
       "@model-arena/core": ["./packages/core/src/index.ts"],
-      "@model-arena/core/*": ["./packages/core/src/*.ts"]
+      "@model-arena/core/*": ["./packages/core/src/*.ts"],
+      "@model-arena/shared-ui": ["./packages/shared-ui/src/index.ts"],
+      "@model-arena/shared-ui/*": ["./packages/shared-ui/src/*.ts"]
     }
   },
   "exclude": ["node_modules", "**/node_modules"]

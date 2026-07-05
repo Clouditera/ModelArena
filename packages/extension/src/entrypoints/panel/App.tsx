@@ -1,15 +1,16 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect } from 'react'
 import { useArenaStore, registerWebProvider } from '@model-arena/core'
 import type { ModelInfo } from '@model-arena/core'
 import { WebBridgeProvider } from '../../webbridge/WebBridgeProvider'
-import PaneChat from '../../components/PaneChat'
+import {
+  PaneChat, MiniComposer, Tooltip,
+  IconPlus, IconSettings, IconLayout,
+} from '@model-arena/shared-ui'
 import icon24 from '../../../public/icons/icon-24.svg'
-import MiniComposer from '../../components/MiniComposer'
 import { initChromeStorage } from '../../chromeStorage'
+import { extensionRuntime } from '../../runtime'
 
 registerWebProvider(new WebBridgeProvider())
-import { IconPlus, IconSettings, IconLayout } from '../../components/Icons'
-import Tooltip from '../../components/Tooltip'
 
 // Side Panel 最多支持 2 模型（空间限制）
 const MAX_PANES = 2
@@ -110,6 +111,7 @@ export default function SidePanelApp() {
             onChangeModel={mid => setPaneModel(pane.id, mid)}
             onStop={() => stopPane(pane.id)}
             onRetry={() => retryPane(pane.id)}
+            modelIconMap={extensionRuntime.modelIconMap}
           />
         ))}
       </div>

@@ -2,16 +2,12 @@ import React, { useEffect, useRef, useState } from 'react'
 import ReactDOM from 'react-dom'
 import { IconCopy } from './Icons'
 import Tooltip from './Tooltip'
-
-const FEEDBACK_URL =
-  (import.meta as any).env?.VITE_SUMMARY_PROXY_URL
-    ? `${(import.meta as any).env.VITE_SUMMARY_PROXY_URL.replace(/\/$/, '')}/feedback`
-    : 'https://model-summary.clouditera.online/feedback'
+import type { UiRuntime } from '../runtime'
 
 interface Props {
   open: boolean
   onClose: () => void
-  extensionVersion?: string
+  runtime: UiRuntime
 }
 
 interface PreviewImage {
@@ -24,12 +20,12 @@ interface PreviewImage {
 const MAX_IMAGES = 6
 const MAX_IMAGE_SIZE_MB = 5
 
-export default function FeedbackModal({ open, onClose, extensionVersion }: Props) {
+export default function FeedbackModal({ open, onClose, runtime }: Props) {
   const [text, setText] = useState('')
   const [images, setImages] = useState<PreviewImage[]>([])
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
-  const [result, setResult] = useState<{
+  const [, setResult] = useState<{
     feishu?: { ok: boolean; error?: string }
     linear?: { ok: boolean; url?: string; error?: string }
     imageUploads?: Array<{ name: string; url?: string; error?: string }>
@@ -37,7 +33,6 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-  // 弹窗打开时自动聚焦输入框 + 重置状态
   useEffect(() => {
     if (!open) return
     setText('')
@@ -48,7 +43,6 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
     setTimeout(() => textareaRef.current?.focus(), 50)
   }, [open])
 
-  // ESC 关闭
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && status !== 'submitting') onClose() }
@@ -56,7 +50,6 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose, status])
 
-  // 粘贴图片
   const handlePaste = (e: React.ClipboardEvent) => {
     if (!e.clipboardData) return
     const items = Array.from(e.clipboardData.items).filter(i => i.type.startsWith('image/'))
@@ -114,13 +107,13 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
     setStatus('submitting')
     setErrorMsg('')
     try {
-      const res = await fetch(FEEDBACK_URL, {
+      const res = await fetch(runtime.feedbackUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: trimmed,
           images: images.map(img => ({ name: img.name, dataUrl: img.dataUrl })),
-          extensionVersion,
+          extensionVersion: runtime.appVersion,
           userAgent: navigator.userAgent,
         }),
       })
@@ -168,7 +161,6 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
           overflow: 'hidden',
         }}
       >
-        {/* 标题栏 */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '12px 14px 12px 16px',
@@ -192,7 +184,6 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
           </Tooltip>
         </div>
 
-        {/* 内容 */}
         <div style={{ padding: '14px 16px', overflowY: 'auto', flex: 1, minHeight: 0 }}>
           {status === 'success' ? (
             <div style={{ fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.75, textAlign: 'center' }}>
@@ -222,7 +213,6 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
                 disabled={status === 'submitting'}
               />
 
-              {/* 图片预览 */}
               {images.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
                   {images.map(img => (
@@ -259,7 +249,6 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
                 </div>
               )}
 
-              {/* 上传按钮区 */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
                 <button
                   onClick={() => fileInputRef.current?.click()}
@@ -299,7 +288,6 @@ export default function FeedbackModal({ open, onClose, extensionVersion }: Props
           )}
         </div>
 
-        {/* 底栏 */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8,
           padding: '10px 16px', borderTop: '1px solid var(--hairline)',

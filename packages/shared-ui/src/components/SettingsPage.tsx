@@ -2,16 +2,20 @@ import React, { useState, useEffect, useRef } from 'react'
 import { useArenaStore } from '@model-arena/core'
 import type { RelayStationConfig, SummaryConfig, SummaryScope, SummaryStyle, JudgeMetric } from '@model-arena/core'
 import { DEFAULT_SUMMARY_CONFIG, DEFAULT_JUDGE_METRICS, JUDGE_METRIC_MAX_WEIGHT, JUDGE_METRICS_MAX } from '@model-arena/core'
-import { saveToChromeStorage } from '../chromeStorage'
 import { IconKey } from './Icons'
 import Tooltip from './Tooltip'
-import iconAdd from '../../public/icons/添加.svg'
+import type { UiRuntime } from '../runtime'
 
 const MAX_STATIONS = 8
 
 type Tab = 'relay' | 'summary'
 
-export default function SettingsPage({ onBack }: { onBack: () => void }) {
+interface Props {
+  onBack: () => void
+  runtime: UiRuntime
+}
+
+export default function SettingsPage({ onBack, runtime }: Props) {
   const { settings, updateSettings, refreshModels } = useArenaStore()
 
   const [tab, setTab] = useState<Tab>('relay')
@@ -46,7 +50,6 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
   const handleSave = async () => {
     const currentSettings = useArenaStore.getState().settings
 
-    // 1. 每个渠道的 Base URL 和 API Key 都不能为空，且 Base URL 必须是合法网址
     for (let i = 0; i < stations.length; i++) {
       const s = stations[i]
       const channelName = s.name || `渠道${i + 1}`
@@ -61,7 +64,6 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
         return
       }
 
-      // API Key 校验：用户新输入的值非空 OR 显示的是掩码且历史里有有效 key
       const apiKeyInput = (s.apiKey ?? '').trim()
       const prevKey = currentSettings.relayStations?.[i]?.apiKey ?? currentSettings.relayApiKey ?? ''
       const isMasked = apiKeyInput.startsWith('••••')
@@ -71,14 +73,12 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
         return
       }
 
-      // 至少选择一个模型
       if (!s.defaultModels || s.defaultModels.length === 0) {
         setSaveError(`「${channelName}」至少需要选择一个模型`)
         return
       }
     }
 
-    // 2. 检查重复模型
     const seen = new Map<string, string>()
     for (const s of stations) {
       const channelName = s.name || `渠道${stations.indexOf(s) + 1}`
@@ -111,14 +111,13 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
       relayStations: savedStations,
     }
     updateSettings(newSettings)
-    await saveToChromeStorage(newSettings)
+    if (runtime.saveSettings) await runtime.saveSettings(newSettings)
     refreshModels()
     setSaveError(null)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
 
-  // Base URL 必须是合法 http/https URL
   function isValidHttpUrl(url: string): boolean {
     try {
       const u = new URL(url)
@@ -130,8 +129,6 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--bg)', overflow: 'hidden' }}>
-
-      {/* 顶栏 */}
       <header style={{
         height: 52, flexShrink: 0,
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -166,7 +163,6 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
         ) : <span />}
       </header>
 
-      {/* Tab 栏 */}
       <div style={{
         display: 'flex', alignItems: 'center', gap: 4,
         padding: '10px 24px 0',
@@ -195,7 +191,6 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
         ))}
       </div>
 
-      {/* 错误提示 */}
       {saveError && tab === 'relay' && (
         <div style={{ maxWidth: 780, margin: '12px auto 0', padding: '0 24px', width: '100%', boxSizing: 'border-box' }}>
           <div style={{
@@ -213,17 +208,16 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
         </div>
       )}
 
-      {/* 内容区 */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px 48px' }}>
         <div style={{ maxWidth: 780, margin: '0 auto' }}>
-          {tab === 'relay' && <RelayPanel stations={stations} setStations={setStations} />}
+          {tab === 'relay' && <RelayPanel stations={stations} setStations={setStations} runtime={runtime} />}
           {tab === 'summary' && (
             <SummaryPanel
               value={settings.summary ?? DEFAULT_SUMMARY_CONFIG}
               onChange={async (next) => {
                 const merged = { ...useArenaStore.getState().settings, summary: next }
                 updateSettings({ summary: next })
-                await saveToChromeStorage(merged)
+                if (runtime.saveSettings) await runtime.saveSettings(merged)
               }}
             />
           )}
@@ -233,8 +227,6 @@ export default function SettingsPage({ onBack }: { onBack: () => void }) {
     </div>
   )
 }
-
-/* ── 隐私政策页脚 ─────────────────────────────────────────── */
 
 const PRIVACY_URL_ZH = 'https://github.com/Clouditera/ModelArena/blob/main/PRIVACY.md'
 const PRIVACY_URL_EN = 'https://github.com/Clouditera/ModelArena/blob/main/PRIVACY.en.md'
@@ -264,9 +256,6 @@ function PrivacyFooter() {
   )
 }
 
-/* ── 三方中转面板 ──────────────────────────────────────────── */
-
-/* 模型树数据 */
 const RELAY_MODEL_TREE: { vendor: string; label: string; color: string; models: string[] }[] = [
   { vendor: 'openai',    label: 'OpenAI',   color: '#0f1626', models: ['gpt-5.5','gpt-5.4','gpt-5.4-mini','gpt-5.3-codex','gpt-5.3-codex-spark','gpt-5.2'] },
   { vendor: 'gemini',   label: 'Gemini',   color: '#1a73e8', models: ['gemini-2.5-flash','gemini-2.5-flash-thinking','gemini-2.5-pro','gemini-3-flash-preview','gemini-3-pro-preview','gemini-3.1-pro-preview'] },
@@ -277,7 +266,6 @@ const RELAY_MODEL_TREE: { vendor: string; label: string; color: string; models: 
   { vendor: 'minimax',  label: 'MiniMax',  color: '#059669', models: ['minimax-m2.5','minimax-m2.7'] },
 ]
 
-/* 模型树选择弹窗 */
 function ModelTreePicker({
   selected,
   onConfirm,
@@ -313,7 +301,6 @@ function ModelTreePicker({
         width: 420, maxHeight: '80vh', display: 'flex', flexDirection: 'column',
         overflow: 'hidden',
       }} onClick={e => e.stopPropagation()}>
-        {/* 标题栏 */}
         <div style={{
           padding: '16px 18px 14px', borderBottom: '1px solid var(--line)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0,
@@ -324,11 +311,9 @@ function ModelTreePicker({
           </span>
         </div>
 
-        {/* 树列表 */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '10px 0' }}>
           {RELAY_MODEL_TREE.map(group => (
             <div key={group.vendor}>
-              {/* 厂商行 */}
               <div
                 onClick={() => toggleVendor(group.vendor)}
                 style={{
@@ -345,7 +330,6 @@ function ModelTreePicker({
                 <span style={{ fontSize: 11, color: 'var(--muted)', transform: expanded.includes(group.vendor) ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▶</span>
               </div>
 
-              {/* 模型列表 */}
               {expanded.includes(group.vendor) && group.models.map(modelId => {
                 const isSelected = draft.includes(modelId)
                 return (
@@ -375,7 +359,6 @@ function ModelTreePicker({
           ))}
         </div>
 
-        {/* 底部按钮 */}
         <div style={{
           padding: '12px 18px', borderTop: '1px solid var(--line)',
           display: 'flex', gap: 10, justifyContent: 'flex-end', flexShrink: 0,
@@ -395,10 +378,11 @@ function ModelTreePicker({
 }
 
 function RelayPanel({
-  stations, setStations,
+  stations, setStations, runtime,
 }: {
   stations: RelayStationConfig[]
   setStations: React.Dispatch<React.SetStateAction<RelayStationConfig[]>>
+  runtime: UiRuntime
 }) {
   const [pickerIdx, setPickerIdx] = useState<number | null>(null)
   const [addLimitHint, setAddLimitHint] = useState(false)
@@ -437,8 +421,6 @@ function RelayPanel({
       )}
 
       <div>
-
-        {/* 标题行 */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
             <span style={{ width: 3, height: 16, borderRadius: 2, background: '#0891b2', flexShrink: 0 }} />
@@ -460,14 +442,16 @@ function RelayPanel({
                   opacity: stations.length >= MAX_STATIONS ? 0.35 : 1,
                 }}
               >
-                <img src={iconAdd} alt="添加" style={{ width: 18, height: 18 }} />
+                {runtime.addIcon
+                  ? <img src={runtime.addIcon} alt="添加" style={{ width: 18, height: 18 }} />
+                  : <span style={{ fontSize: 16, color: 'var(--accent)', fontWeight: 700, width: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>+</span>
+                }
               </button>
             </Tooltip>
           </div>
         </div>
         <p style={descStyle}>单个模型在所有渠道中只能配置一次，请勿重复配置。</p>
 
-        {/* 渠道卡片列表 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {stations.map((station, idx) => (
             <ChannelCard
@@ -482,7 +466,6 @@ function RelayPanel({
             />
           ))}
         </div>
-
       </div>
     </>
   )
@@ -515,7 +498,6 @@ function ChannelCard({ idx, station, canDelete, sectionStyle, onUpdate, onRemove
 
   return (
     <div style={{ ...sectionStyle, position: 'relative' }}>
-      {/* 渠道名 + 删除 */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         {editing ? (
           <input
@@ -560,7 +542,6 @@ function ChannelCard({ idx, station, canDelete, sectionStyle, onUpdate, onRemove
         )}
       </div>
 
-      {/* Base URL + API Key 同排 */}
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 5 }}>Base URL</div>
@@ -591,7 +572,6 @@ function ChannelCard({ idx, station, canDelete, sectionStyle, onUpdate, onRemove
         </div>
       </div>
 
-      {/* 默认模型 */}
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)' }}>默认模型</div>
@@ -635,8 +615,6 @@ function ChannelCard({ idx, station, canDelete, sectionStyle, onUpdate, onRemove
     </div>
   )
 }
-
-/* ── 公共组件 ─────────────────────────────────────────────── */
 
 function KeyInput({ label, labelColor, placeholder, value, onChange, docsUrl, docsLabel, accent }: {
   label: string; labelColor?: string; placeholder: string; value: string;
@@ -691,8 +669,6 @@ function KeyInput({ label, labelColor, placeholder, value, onChange, docsUrl, do
   )
 }
 
-/* ── 总结配置面板 ─────────────────────────────────────────── */
-
 function SummaryPanel({
   value,
   onChange,
@@ -735,7 +711,6 @@ function SummaryPanel({
 
   return (
     <div>
-      {/* 范围 */}
       <div style={cardStyle}>
         {titleRow('总结范围')}
         <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>
@@ -767,7 +742,6 @@ function SummaryPanel({
         </div>
       </div>
 
-      {/* 风格 */}
       <div style={cardStyle}>
         {titleRow('总结风格')}
         <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>
@@ -875,8 +849,6 @@ const inputStyle: React.CSSProperties = {
   border: '1px solid var(--line-2)', outline: 'none',
   fontSize: 12.5, color: 'var(--ink)', background: '#fff',
 }
-
-/* ── 裁决式评分维度编辑器 ─────────────────────────────────── */
 
 function JudgeMetricsEditor({
   metrics,

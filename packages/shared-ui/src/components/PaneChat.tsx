@@ -4,15 +4,6 @@ import type { ModelInfo, Message } from '@model-arena/core'
 import { IconStop, IconRefresh, IconChevron, IconCopy, IconCheck } from './Icons'
 import Tooltip from './Tooltip'
 import MarkdownContent from './MarkdownContent'
-import iconChatGPT from '../../public/icons/chatGPT.svg'
-import iconClaude from '../../public/icons/Claude.svg'
-import iconGemini from '../../public/icons/Gemini.svg'
-import iconDeepSeek from '../../public/icons/deepseek.svg'
-import iconKIMI from '../../public/icons/KIMI.svg'
-import iconQwen from '../../public/icons/千问.svg'
-import iconGLM from '../../public/icons/智谱GLM.svg'
-import iconMiniMax from '../../public/icons/MiniMax.svg'
-import iconXiaoMiMiMo from '../../public/icons/xiaomimimo.svg'
 
 interface Pane {
   id: string
@@ -32,9 +23,11 @@ interface Props {
   onStop: () => void
   onRetry: () => void
   onSendToPane?: (text: string) => void
+  /** 模型头像映射：key 为 model.id 或 model.vendor，value 为图片 URL */
+  modelIconMap?: Record<string, string>
 }
 
-export default function PaneChat({ pane, model, availableModels, configured, onChangeModel, onStop, onRetry, onSendToPane }: Props) {
+export default function PaneChat({ pane, model, availableModels, configured, onChangeModel, onStop, onRetry, onSendToPane, modelIconMap }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 })
   const [hover, setHover] = useState(false)
@@ -106,7 +99,6 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
   const hasContent = pane.messages.length > 0 || pane.streamingText !== undefined
 
   const copyAll = async () => {
-    // 拼接完整对话（含流式尚未定稿的内容），按角色分节
     const parts: string[] = []
     for (const m of pane.messages) {
       const label = m.role === 'user' ? '你' : model.name
@@ -158,7 +150,7 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
           border: '1px solid transparent', background: 'transparent',
           color: 'var(--ink)', fontWeight: 600, fontSize: 12.5,
         }}>
-          <ModelBadge model={model} status={model.id.startsWith('web:') ? undefined : pane.status} configured={configured} size={22} fontSize={10} />
+          <ModelBadge model={model} status={model.id.startsWith('web:') ? undefined : pane.status} configured={configured} size={22} fontSize={10} modelIconMap={modelIconMap} />
           <span style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {model.name}
           </span>
@@ -177,7 +169,6 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
           </IconBtn>
         </div>
 
-        {/* 模型选择下拉 - 通过 portal 渲染到 body，避免 stacking context 裁剪 */}
         {menuOpen && ReactDOM.createPortal(
           <div data-pane-menu style={{
             position: 'fixed', top: menuPos.top, left: menuPos.left, zIndex: 9999,
@@ -208,7 +199,7 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
                         background: m.id === pane.modelId ? 'var(--accent-soft)' : 'transparent',
                       }}
                     >
-                      <ModelBadge model={m} size={22} fontSize={10} />
+                      <ModelBadge model={m} size={22} fontSize={10} modelIconMap={modelIconMap} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {m.name}
@@ -250,7 +241,7 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
             alignItems: 'center', justifyContent: 'center',
             color: 'var(--muted-2)', gap: 8, padding: 16, textAlign: 'center',
           }}>
-            <ModelBadge model={model} status={model.id.startsWith('web:') ? undefined : pane.status} configured={configured} size={36} fontSize={15} />
+            <ModelBadge model={model} status={model.id.startsWith('web:') ? undefined : pane.status} configured={configured} size={36} fontSize={15} modelIconMap={modelIconMap} />
             <div style={{ fontSize: 12, lineHeight: 1.5, maxWidth: 200 }}>
               <strong style={{ color: 'var(--ink-2)' }}>{model.name}</strong>
             </div>
@@ -260,11 +251,11 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
         {pane.messages.map((m, i) =>
           m.role === 'user'
             ? <UserBubble key={i} text={m.content} />
-            : <AssistantBubble key={i} text={m.content} streaming={false} model={model} />
+            : <AssistantBubble key={i} text={m.content} streaming={false} />
         )}
 
         {pane.streamingText !== undefined && (
-          <AssistantBubble text={pane.streamingText} streaming={pane.status === 'streaming'} model={model} />
+          <AssistantBubble text={pane.streamingText} streaming={pane.status === 'streaming'} />
         )}
 
         {pane.error && (() => {
@@ -282,7 +273,7 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
         })()}
       </div>
 
-      {/* 单独发送区：箭头 + 输入框 */}
+      {/* 单独发送区 */}
       {onSendToPane && pane.status !== 'streaming' && (
         composerOpen
           ? (
@@ -326,10 +317,7 @@ export default function PaneChat({ pane, model, availableModels, configured, onC
 
 function PanePerComposer({ onSend, onClose }: { onSend: (text: string) => void; onClose: () => void }) {
   const [text, setText] = useState('')
-  const [focus, setFocus] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
-
-  // 一行约 21px (fontSize 13.5 * lineHeight 1.55)；5 行 ≈ 105px
   const MAX_HEIGHT = 105
 
   const adjust = (el: HTMLTextAreaElement) => {
@@ -370,9 +358,7 @@ function PanePerComposer({ onSend, onClose }: { onSend: (text: string) => void; 
         value={text}
         onChange={e => { setText(e.target.value); adjust(e.target) }}
         onKeyDown={onKey}
-        onFocus={() => setFocus(true)}
         onBlur={() => {
-          setFocus(false)
           if (!text.trim()) onClose()
         }}
         rows={1}
@@ -389,37 +375,12 @@ function PanePerComposer({ onSend, onClose }: { onSend: (text: string) => void; 
   )
 }
 
-function getModelIcon(model: ModelInfo): string | null {
-  const webMap: Record<string, string> = {
-    'web:chatgpt':  iconChatGPT,
-    'web:claude':   iconClaude,
-    'web:gemini':   iconGemini,
-    'web:kimi':     iconKIMI,
-    'web:glm':      iconGLM,
-    'web:deepseek': iconDeepSeek,
-  }
-  if (model.id in webMap) return webMap[model.id]
-
-  const vendorMap: Record<string, string> = {
-    'OpenAI':      iconChatGPT,
-    'Anthropic':   iconClaude,
-    'Google':      iconGemini,
-    'DeepSeek':    iconDeepSeek,
-    'Moonshot AI': iconKIMI,
-    '阿里云':       iconQwen,
-    '智谱 AI':      iconGLM,
-    'MiniMax':     iconMiniMax,
-    'MiMo':        iconXiaoMiMiMo,
-  }
-  return vendorMap[model.vendor] ?? null
-}
-
-function ModelBadge({ model, status, configured, size = 24, fontSize = 10 }: {
+function ModelBadge({ model, status, configured, size = 24, fontSize = 10, modelIconMap }: {
   model: ModelInfo; status?: string; configured?: boolean; size?: number; fontSize?: number
+  modelIconMap?: Record<string, string>
 }) {
-  const icon = getModelIcon(model)
+  const icon = modelIconMap?.[model.id] ?? modelIconMap?.[model.vendor] ?? null
 
-  // 小圆点颜色：streaming=黄，error=红（已配置时上次对话失败），未配置=灰，否则绿
   const dotColor = status === 'streaming'
     ? '#ffba00'
     : status === 'error' && configured !== false
@@ -465,7 +426,7 @@ function UserBubble({ text }: { text: string }) {
   )
 }
 
-function AssistantBubble({ text, streaming, model }: { text: string; streaming: boolean; model: ModelInfo }) {
+function AssistantBubble({ text, streaming }: { text: string; streaming: boolean }) {
   const [copied, setCopied] = useState(false)
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => { if (copiedTimer.current) clearTimeout(copiedTimer.current) }, [])
