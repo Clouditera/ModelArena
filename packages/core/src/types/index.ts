@@ -86,6 +86,25 @@ export interface AppSettings {
   relayStations?: RelayStationConfig[]
   /** 总结功能配置 */
   summary?: SummaryConfig
+  /** 用户认证状态（登录后填充） */
+  auth?: AuthState
+}
+
+/** 认证状态（access + refresh + 当前用户） */
+export interface AuthState {
+  accessToken: string
+  refreshToken: string
+  refreshExpiresAt: string
+  user: AuthUser
+}
+
+export interface AuthUser {
+  id: string
+  email: string
+  nickname: string | null
+  avatarUrl: string | null
+  createdAt: string
+  emailVerifiedAt: string | null
 }
 
 /** 总结范围：latest = 本议题最近一次回答；multi = 收集本议题全部对话 */

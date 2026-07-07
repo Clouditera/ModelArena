@@ -1,0 +1,76 @@
+// ModelArena 认证系统 schema
+// - users:         用户基础信息 + 密码 hash
+// - email_codes:   邮箱验证码（仅用于注册；一次性，SHA-256 hash 存储）
+// - auth_sessions: refresh token 白名单，便于「一键退出所有设备」
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              BigInt    @id @default(autoincrement())
+  email           String    @unique @db.VarChar(255)
+  passwordHash    String    @map("password_hash") @db.VarChar(255)
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  nickname        String?   @db.VarChar(64)
+  avatarUrl       String?   @map("avatar_url") @db.VarChar(512)
+  status          UserStatus @default(active)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  sessions AuthSession[]
+
+  @@map("users")
+}
+
+enum UserStatus {
+  active
+  disabled
+}
+
+model EmailCode {
+  id            BigInt    @id @default(autoincrement())
+  email         String    @db.VarChar(255)
+  codeHash      String    @map("code_hash") @db.Char(64) // SHA-256(code) hex
+  purpose       EmailCodePurpose
+  expiresAt     DateTime  @map("expires_at")
+  consumedAt    DateTime? @map("consumed_at")
+  attemptCount  Int       @default(0) @map("attempt_count") @db.TinyInt
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([email, purpose, expiresAt])
+  @@map("email_codes")
+}
+
+enum EmailCodePurpose {
+  register
+  reset
+}
+
+model AuthSession {
+  id           BigInt    @id @default(autoincrement())
+  userId       BigInt    @map("user_id")
+  refreshHash  String    @unique @map("refresh_hash") @db.Char(64) // SHA-256(refreshToken)
+  platform     SessionPlatform
+  userAgent    String?   @map("user_agent") @db.VarChar(255)
+  ip           String?   @db.VarChar(45)
+  expiresAt    DateTime  @map("expires_at")
+  revokedAt    DateTime? @map("revoked_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+
+enum SessionPlatform {
+  web
+  extension
+}

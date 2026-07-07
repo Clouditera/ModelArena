@@ -6,7 +6,7 @@ import { WebBridgeProvider } from '../../webbridge/WebBridgeProvider'
 import icon24 from '../../../public/icons/icon-24.svg'
 import {
   PaneChat, MiniComposer, SettingsPage, SummaryModal, SummaryFloatingButton,
-  FeedbackModal, Tooltip,
+  FeedbackModal, Tooltip, AuthModal, UserMenu,
   IconPlus, IconLayout, IconGlobe, IconKey,
 } from '@model-arena/shared-ui'
 import { initChromeStorage } from '../../chromeStorage'
@@ -80,6 +80,7 @@ export default function NewTabApp() {
   const [view, setView] = useState<'arena' | 'settings'>('arena')
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [authOpen, setAuthOpen] = useState(false)
 
   useEffect(() => { initChromeStorage() }, [])
   useEffect(() => { refreshModels() }, [settings])
@@ -263,38 +264,43 @@ export default function NewTabApp() {
           ))}
         </div>
 
-        {/* 左下角设置按钮 */}
-        <div style={{ padding: '10px 10px 14px', borderTop: '1px solid var(--hairline)', display: 'flex', gap: 6 }}>
-          <Tooltip label="反馈" placement="top" style={{ flex: 1, display: 'flex' }}>
+        {/* 左下角：登录 · 反馈 · 配置（并排图标） */}
+        <div style={{ padding: '10px 10px 14px', borderTop: '1px solid var(--hairline)', display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+          <UserMenu runtime={extensionRuntime} onOpenAuth={() => setAuthOpen(true)} />
+          <Tooltip label="反馈" placement="top">
             <button
               onClick={() => setFeedbackOpen(true)}
+              aria-label="反馈"
               className="sidebar-btn"
               style={{
-                flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                padding: '8px 10px', borderRadius: 9,
+                width: 36, height: 36, borderRadius: 9,
                 border: '1px solid var(--line-2)', background: '#fff',
-                color: 'var(--muted)', fontSize: 12.5, fontWeight: 500,
+                color: 'var(--muted)',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 cursor: 'pointer', transition: 'all .15s',
-                whiteSpace: 'nowrap',
+                flexShrink: 0, padding: 0,
               }}
             >
-              <img src={extensionRuntime.feedbackIcon} alt="反馈" style={{ width: 14, height: 14 }} /> 反馈
+              <img src={extensionRuntime.feedbackIcon} alt="" style={{ width: 16, height: 16 }} />
             </button>
           </Tooltip>
-          <button
-            onClick={() => setView('settings')}
-            className="sidebar-btn"
-            style={{
-              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-              padding: '8px 10px', borderRadius: 9,
-              border: '1px solid var(--line-2)', background: '#fff',
-              color: 'var(--muted)', fontSize: 12.5, fontWeight: 500,
-              cursor: 'pointer', transition: 'all .15s',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <IconKey size={14} /> 配置
-          </button>
+          <Tooltip label="配置" placement="top">
+            <button
+              onClick={() => setView('settings')}
+              aria-label="配置"
+              className="sidebar-btn"
+              style={{
+                width: 36, height: 36, borderRadius: 9,
+                border: '1px solid var(--line-2)', background: '#fff',
+                color: 'var(--muted)',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                cursor: 'pointer', transition: 'all .15s',
+                flexShrink: 0, padding: 0,
+              }}
+            >
+              <IconKey size={16} />
+            </button>
+          </Tooltip>
         </div>
       </aside>
 
@@ -349,6 +355,12 @@ export default function NewTabApp() {
       <FeedbackModal
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
+        runtime={extensionRuntime}
+      />
+
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
         runtime={extensionRuntime}
       />
     </div>

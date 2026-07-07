@@ -26,6 +26,8 @@ export interface UiRuntime {
   addIcon?: string
   /** 是否为浏览器扩展环境（true = 完整功能；false = Web 端，Web 直连需要提示） */
   isExtension?: boolean
+  /** 认证 API 前缀。web = ''（同源）；extension = 完整域名如 'https://arena.example.com' */
+  authApiBaseUrl?: string
 }
 
 /** 默认 fallback：downloadBlob 使用 <a download> */

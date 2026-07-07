@@ -59,6 +59,8 @@ export default defineConfig({
       // 总结代理（具体域名，不用通配符以避免 Chrome 触发 On-Click 默认模式）
       'https://model-summary.clouditera.online/*',
       'https://modelarena-summary-proxy.kangkangli.workers.dev/*',
+      // 认证接口（本地开发 + 生产）
+      'http://localhost:3100/*',
     ],
     options_ui: {
       page: 'options.html',

@@ -28,6 +28,10 @@ const SUMMARY_PROXY_URL =
 
 const FEEDBACK_URL = `${SUMMARY_PROXY_URL.replace(/\/$/, '')}/feedback`
 
+const AUTH_API_BASE_URL =
+  (import.meta as any).env?.VITE_AUTH_API_BASE_URL
+  ?? 'http://localhost:3100'
+
 export const MODEL_ICON_MAP: Record<string, string> = {
   // web:xxx 精确匹配
   'web:chatgpt':  iconChatGPT,
@@ -77,4 +81,5 @@ export const extensionRuntime: UiRuntime = {
   feedbackIcon,
   addIcon,
   isExtension: true,
+  authApiBaseUrl: AUTH_API_BASE_URL,
 }

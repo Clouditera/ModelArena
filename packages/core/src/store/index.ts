@@ -67,6 +67,10 @@ interface ArenaState {
   summaryCache: SummaryCacheEntry[]
   getSummaryCache: (key: string) => string | null
   putSummaryCache: (key: string, text: string) => void
+
+  /** 认证：登录成功后设置；退出时清空 */
+  setAuth: (auth: import('../types/index').AuthState) => void
+  clearAuth: () => void
 }
 
 /** 总结缓存最大条数 */
@@ -274,6 +278,17 @@ export const useArenaStore = create<ArenaState>()(
         // 超容量丢头部
         while (list.length > SUMMARY_CACHE_MAX) list.shift()
         set({ summaryCache: list })
+      },
+
+      setAuth: (auth) => {
+        set(s => ({ settings: { ...s.settings, auth } }))
+      },
+      clearAuth: () => {
+        set(s => {
+          const next = { ...s.settings }
+          delete next.auth
+          return { settings: next }
+        })
       },
 
       broadcast: async (text) => {

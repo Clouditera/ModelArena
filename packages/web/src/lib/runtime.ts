@@ -51,4 +51,5 @@ export const webRuntime: UiRuntime = {
   feedbackIcon: '/icons/feedback.svg',
   addIcon: '/icons/添加.svg',
   isExtension: false,
+  authApiBaseUrl: '', // 同源，不加前缀
 }

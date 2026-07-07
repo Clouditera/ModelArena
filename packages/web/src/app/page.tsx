@@ -6,7 +6,7 @@ import { useArenaStore } from '@model-arena/core'
 import type { ModelInfo, AppSettings } from '@model-arena/core'
 import {
   PaneChat, MiniComposer, SummaryModal, SummaryFloatingButton,
-  FeedbackModal, Tooltip,
+  FeedbackModal, Tooltip, AuthModal, UserMenu,
   IconPlus, IconLayout, IconKey,
 } from '@model-arena/shared-ui'
 import { installRelayProxy } from '@/lib/relayProxy'
@@ -52,6 +52,7 @@ export default function HomePage() {
 
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [authOpen, setAuthOpen] = useState(false)
 
   useEffect(() => { refreshModels() }, [settings])
 
@@ -178,39 +179,44 @@ export default function HomePage() {
           ))}
         </div>
 
-        {/* 左下角反馈 + 配置 */}
-        <div style={{ padding: '10px 10px 14px', borderTop: '1px solid var(--hairline)', display: 'flex', gap: 6 }}>
-          <Tooltip label="反馈" placement="top" style={{ flex: 1, display: 'flex' }}>
+        {/* 左下角：登录 · 反馈 · 配置（并排图标） */}
+        <div style={{ padding: '10px 10px 14px', borderTop: '1px solid var(--hairline)', display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+          <UserMenu runtime={webRuntime} onOpenAuth={() => setAuthOpen(true)} />
+          <Tooltip label="反馈" placement="top">
             <button
               onClick={() => setFeedbackOpen(true)}
+              aria-label="反馈"
               className="sidebar-btn"
               style={{
-                flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                padding: '8px 10px', borderRadius: 9,
+                width: 36, height: 36, borderRadius: 9,
                 border: '1px solid var(--line-2)', background: '#fff',
-                color: 'var(--muted)', fontSize: 12.5, fontWeight: 500,
+                color: 'var(--muted)',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 cursor: 'pointer', transition: 'all .15s',
-                whiteSpace: 'nowrap',
+                flexShrink: 0, padding: 0,
               }}
             >
-              <img src={webRuntime.feedbackIcon} alt="反馈" style={{ width: 14, height: 14 }} /> 反馈
+              <img src={webRuntime.feedbackIcon} alt="" style={{ width: 16, height: 16 }} />
             </button>
           </Tooltip>
-          <Link
-            href="/settings"
-            className="sidebar-btn"
-            style={{
-              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-              padding: '8px 10px', borderRadius: 9,
-              border: '1px solid var(--line-2)', background: '#fff',
-              color: 'var(--muted)', fontSize: 12.5, fontWeight: 500,
-              cursor: 'pointer', transition: 'all .15s',
-              textDecoration: 'none',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <IconKey size={14} /> 配置
-          </Link>
+          <Tooltip label="配置" placement="top">
+            <Link
+              href="/settings"
+              aria-label="配置"
+              className="sidebar-btn"
+              style={{
+                width: 36, height: 36, borderRadius: 9,
+                border: '1px solid var(--line-2)', background: '#fff',
+                color: 'var(--muted)',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                cursor: 'pointer', transition: 'all .15s',
+                textDecoration: 'none',
+                flexShrink: 0,
+              }}
+            >
+              <IconKey size={16} />
+            </Link>
+          </Tooltip>
         </div>
       </aside>
 
@@ -264,6 +270,12 @@ export default function HomePage() {
       <FeedbackModal
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
+        runtime={webRuntime}
+      />
+
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
         runtime={webRuntime}
       />
     </div>
